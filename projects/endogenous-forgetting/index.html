@@ -275,7 +275,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" id="overview" style="border-top:0">
-    <p class="lead">Sustained progress in RL post-training requires both improving the model's capabilities and retaining those it has already acquired. In this work, we try to understand whether continued RL preserves capabilities inherited from pretraining or acquired during RL itself, and how their loss can contribute to training instability and limit further progress.</p>
+    <p class="lead">RL can drive rapid improvements in model performance. But could the curriculum it creates also undermine that progress? In on-policy RL, the evolving model shapes the data it learns from, creating an endogenous curriculum. We investigate how this curriculum can erode capabilities inherited from pretraining or acquired during RL itself, and how the resulting forgetting can undermine training stability and limit further progress.</p>
     <p>Degradation of previously acquired capabilities is reminiscent of <em>catastrophic forgetting</em>, studied extensively within the context of continual learning (<a href="https://arxiv.org/abs/1802.07569">Parisi et al., 2019</a>). This literature considers a model trained on tasks in sequence, such that optimization on the current dataset deteriorates the model's capability on preceding tasks (<a href="https://doi.org/10.1016/S0079-7421(08)60536-8">McCloskey &amp; Cohen, 1989</a>). As such, catastrophic forgetting is an <em>exogenous</em> phenomenon, a consequence of fitting parameters on a user-specified task sequence.</p>
     <p>This paper considers a more subtle version of forgetting in language model post-training, occurring even when RL is carried out on a fixed training dataset, with prompts drawn i.i.d. at each optimization step. Even in this benign setting, the on-policy nature of RL induces non-stationarity. That is, both the distribution of prompts receiving a training signal and the distribution of responses being reinforced are policy-dependent. This induces an <strong>endogenous curriculum</strong>, skewing the effective training distribution in a way that can degrade model capabilities.</p>
   </section>
@@ -325,7 +325,7 @@ mjx-container[display="true"]{margin:18px 0!important}
         <p class="tldr"><span class="k">TL;DR</span> We propose a framework that decomposes learning and forgetting dynamics during RL training. We conduct an offline SFT experiment on rollouts collected during RL: training on the same successful trajectories in the RL-induced temporal order rather than shuffled order increases forgetting and prompt-level oscillations, even without RL-specific optimization.</p>
       </li>
       <li>How to mitigate endogenous forgetting?
-        <p class="tldr"><span class="k">TL;DR</span> Successful-trajectory replay in RL can reduce forgetting and oscillations, resulting in better performance in terms of pass@\(k\) metrics. We also provide evidence that replay sustains learning where standard RL stagnates, and enables faster learning at larger learning rates.</p>
+        <p class="tldr"><span class="k">TL;DR</span> Successful-trajectory replay in RL can reduce forgetting and oscillations, resulting in better performance in terms of pass@\(k\) metrics. We also provide evidence that replay sustains learning where standard RL stagnates, and enables faster learning at larger learning rates by suppressing the oscillations.</p>
       </li>
     </ol>
   </section>
@@ -1108,16 +1108,29 @@ if(DATA.cryptarithm) mountFigure("p-crypt",DATA.cryptarithm,"crypt");
   /* --- endogenous: one fixed pool, a drifting effective subset ---------- */
   var sB=frame("Endogenous curriculum",
     "A fixed training dataset, with prompts drawn i.i.d. at each step.",
-    "One fixed row of prompts with a window of currently useful ones sliding from left to right.");
-  var N=26, tw=(R-L)/N, tb=tw-2.4, tiles=[], ti;
-  for(ti=0;ti<N;ti++){
-    tiles.push(sB.appendChild(el("rect",{x:(L+ti*tw).toFixed(2),y:TY,width:tb.toFixed(2),height:TH,
-      rx:2,fill:"#123b5d","fill-opacity":.13})));
+    "One fixed distribution over prompts; the band that still yields a training signal slides from the mastered end to the unsolved end.");
+  var yT=18, yB=56, M=72, DX=(R-L)/M, dpts=[], di, dv, tt;
+  for(di=0;di<=M;di++){
+    tt=di/M; dv=Math.exp(-Math.pow(tt-0.5,2)/(2*0.23*0.23));
+    dpts.push([L+di*DX, yB-dv*(yB-yT)]);
   }
-  var winN=6, winW=winN*tw;
-  var markB=sB.appendChild(el("rect",{x:(L-3).toFixed(1),y:TY-4,width:(winW+2).toFixed(1),height:TH+8,
-    rx:4,fill:"none",stroke:"#123b5d","stroke-width":1.6}));
-  var capB=sB.appendChild(txt(el("text",{x:L,y:TY+TH+15,"text-anchor":"middle",fill:"#123b5d",
+  function area(from,to){
+    var seg=dpts.filter(function(p){ return p[0]>=from&&p[0]<=to; });
+    if(seg.length<2) return "";
+    return "M"+seg[0][0].toFixed(1)+" "+yB+
+      seg.map(function(p){ return "L"+p[0].toFixed(1)+" "+p[1].toFixed(1); }).join("")+
+      "L"+seg[seg.length-1][0].toFixed(1)+" "+yB+"Z";
+  }
+  sB.appendChild(el("path",{d:area(L,R),fill:"#123b5d","fill-opacity":.1}));
+  var bandB=sB.appendChild(el("path",{d:"",fill:"#123b5d","fill-opacity":.5}));
+  sB.appendChild(el("path",{d:dpts.map(function(p,i){
+      return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1); }).join(""),
+    fill:"none",stroke:"#123b5d","stroke-width":1.6,"stroke-linejoin":"round"}));
+  sB.appendChild(el("line",{x1:L,y1:yB,x2:R,y2:yB,stroke:"#c9ced3","stroke-width":1}));
+  sB.appendChild(txt(el("text",{x:L,y:yB+11,fill:"#a9aeb4","font-size":9}),"mastered"));
+  sB.appendChild(txt(el("text",{x:R,y:yB+11,"text-anchor":"end",fill:"#a9aeb4","font-size":9}),
+    "never solved"));
+  var capB=sB.appendChild(txt(el("text",{x:L,y:13,"text-anchor":"middle",fill:"#123b5d",
     "font-size":9.5,"font-family":MONO}),"non-zero advantage"));
   sB.appendChild(txt(el("text",{x:L,y:TY+TH+34,fill:"#3c4043","font-size":9.5}),
     "prompts receiving a training signal are policy-dependent"));
@@ -1125,14 +1138,9 @@ if(DATA.cryptarithm) mountFigure("p-crypt",DATA.cryptarithm,"crypt");
   function setU(u){
     var k=Math.min(2,Math.floor(u*3));
     markA.setAttribute("x",(blocks[k]-3).toFixed(1));
-    var wx=L-1+u*(R-L-winW+2);
-    markB.setAttribute("x",wx.toFixed(1));
-    var cx=Math.max(L+54,Math.min(R-54,wx+winW/2));
-    capB.setAttribute("x",cx.toFixed(1));
-    for(var i=0;i<N;i++){
-      var c=L+i*tw+tb/2;
-      tiles[i].setAttribute("fill-opacity",(c>=wx&&c<=wx+winW)?.85:.13);
-    }
+    var winW=(R-L)*0.26, wx=L+u*(R-L-winW);
+    bandB.setAttribute("d",area(wx,wx+winW));
+    capB.setAttribute("x",Math.max(L+52,Math.min(R-52,wx+winW/2)).toFixed(1));
   }
   mountPlayer(root,4200,setU);
 })();
