@@ -455,7 +455,7 @@ mjx-container[display="true"]{margin:18px 0!important}
     <div class="panel-head">
       <div>
         <p class="panel-title">Loss on old and new rollouts</p>
-        <p class="panel-sub">Llama3.2-3B-Instruct on <span class="tt">Coding</span>, evaluated before the step-\(t\) update. <span class="fig-src">(Paper, Figure 3)</span></p>
+        <p class="panel-sub"><span class="fig-src">(Paper, Figure 3)</span></p>
       </div>
       <div class="legend">
         <span><i class="key" style="background:var(--ordered)"></i>Ordered SFT</span>
@@ -494,7 +494,7 @@ mjx-container[display="true"]{margin:18px 0!important}
     <h2>Mitigating endogenous forgetting in on-policy training</h2>
     <p>Building on the findings from our SFT experiments, we now investigate whether successful-trajectory replay can also reduce forgetting and improve generalization in on-policy RL.</p>
     <h3>Methodology: successful-trajectory replay</h3>
-    <p>We store verified successful trajectories in a buffer \(\mathcal{M}_t\) and, motivated by self-imitation learning, add a token-normalized log-likelihood term to the on-policy objective:</p>
+    <p>We store verified successful trajectories in a buffer \(\mathcal{M}_t\), and at step \(t\) we let \(\nu_t\) denote the sampling distribution over entries in \(\mathcal{M}_t\). Motivated by self-imitation learning, we add a token-normalized log-likelihood term to the on-policy objective:</p>
     \[\mathcal J^{\mathrm{RR}}_t(\theta)=\mathcal J_t(\theta)+\lambda\,\mathbb E_{(q,o^+)\sim\nu_t}\!\left[\frac{1}{|o^+|}\sum_{\ell=1}^{|o^+|}\log\pi_\theta\!\left(o^+_\ell\mid q,o^+_{<\ell}\right)\right]\]
     <p>The first term \(\mathcal J_t(\theta)\) is the current on-policy update objective, for example the GRPO objective evaluated on the on-policy batch at step \(t\); the second maintains the likelihood of previously discovered correct trajectories. Importantly this is a supervised maximum-likelihood update rather than an off-policy policy-gradient update, avoiding high-variance, importance-weighted gradients on stale trajectories.</p>
   </section>
