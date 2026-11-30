@@ -131,6 +131,11 @@ button.ctl.icon{padding:5px 11px;display:inline-flex;align-items:center;justify-
 button.ctl.icon svg{display:block}
 .ctl-read{font-family:var(--mono);font-size:.84rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8rem;color:var(--muted);align-items:center}
+/* the three cells of the RL panel close on the same line, whatever each chart's height */
+#p-rl .cell{display:flex;flex-direction:column}
+#p-rl .cell > .chart + .sub-chart-cap,
+#p-rl .cell > .chart ~ input[type=range]{margin-top:auto}
+#p-rl .cell > .sub-chart-cap{margin-bottom:0}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .key{width:16px;height:3px;border-radius:2px;flex:none}
 .grid4{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
@@ -490,8 +495,8 @@ mjx-container[display="true"]{margin:18px 0!important}
 
   <section class="section" data-sub id="results">
     <h2>Replay in RL reduces forgetting</h2>
-    <h3>Replay reduces unrecovered loss during RL training</h3>
-    <p>Below we visualize one representative setting, Qwen2.5-3B on <span class="tt">Math</span>. The dashed line is the best mean pass@1 attained so far, so its height over the baseline is the attained gain: green is the part still held, red the part given back and not recovered. Unrecovered loss continues to accumulate under standard RL, while replay sharply reduces forgetting and leaves a shorter right tail in \(V(q)\). <span class="fig-src">(Paper, Figure 5 and Table 2)</span></p>
+    <p>Similar to what we observed in the SFT experiments, unrecovered loss continues to accumulate under standard RL, while replay sharply reduces forgetting and leaves a shorter right tail in \(V(q)\). We provide more results in Figure 5 and Table 2 in the paper.</p>
+    <p>Standard RL has a substantially longer right tail in per-prompt total variation \(V(q)\), indicating larger cumulative oscillations in prompt-level success probabilities. Replay reduces this tail and increases the fraction of prompts with monotonic improvement in all settings. At the paper's own threshold, \(V(q)>1\), standard RL leaves roughly twice to four times as many prompts in that regime as replay does.</p>
   </section>
 </div>
 
@@ -519,7 +524,8 @@ mjx-container[display="true"]{margin:18px 0!important}
         <input id="tv-x" type="range" min="0" max="350" value="100" step="1" aria-label="Total-variation cutoff" style="display:block;width:100%;max-width:100%;margin:2px 0 7px">
         <p class="sub-chart-cap">share with \(V(q)>\)<span data-tv="cut" class="tt">1.00</span>:
           <b style="color:var(--standard)" data-tv="std">0%</b> vs
-          <b style="color:var(--replay)" data-tv="rep">0%</b></p>
+          <b style="color:var(--replay);border:1px solid var(--replay);border-radius:3px;padding:0 5px" data-tv="rep">0%</b>
+          <span style="color:var(--replay)">less oscillations!</span></p>
       </div>
     </div>
   </div>
@@ -527,8 +533,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0;padding-top:0">
-    <h3>Replay reduces prompt-level oscillations and increases the fraction of monotonically improving prompts</h3>
-    <p>Standard RL has a substantially longer right tail in per-prompt total variation \(V(q)\), indicating larger cumulative oscillations in prompt-level success probabilities. Replay reduces this tail and increases the fraction of prompts with monotonic improvement in all settings. At the paper's own threshold, \(V(q)>1\), standard RL leaves roughly twice to four times as many prompts in that regime as replay does. The same dynamics are visible on individual prompts.</p>
+    <p>The same dynamics are visible on individual prompts. Under standard RL a prompt can be solved reliably and then lost, learned during RL and then lost again, or repeatedly lost and recovered; with replay the same prompts stay solved, and in some cases are learned earlier.</p>
   </section>
 </div>
 
@@ -847,7 +852,7 @@ function niceTicks(lo,hi){
 }
 
 function makeDecompCell(host,arm,p1,gg,ff,x0,x1,y0,y1){
-  var W=320,H=214,L=44,R=W-14,T=16,B=150;
+  var W=320,H=190,L=44,R=W-14,T=16,B=150;
   var col=arm.k==="standard"?"#123b5d":"#e66a2c";
   var s=p1.series[arm.k], g=gg.series[arm.k], f=ff?ff.series[arm.k]:null;
   var base=s[0][1];
@@ -893,12 +898,20 @@ function makeDecompCell(host,arm,p1,gg,ff,x0,x1,y0,y1){
     "stroke-linejoin":"round","stroke-linecap":"round",points:""}));
   var dot=svg.appendChild(el("circle",{r:3,fill:col,cx:X(s[0][0]),cy:Y(base)}));
 
-  var rg=svg.appendChild(txt(el("text",{x:L,y:B+48,fill:"#5f6368","font-size":12,
-    "font-weight":600,"font-family":MONO}),""));
-  var rf=svg.appendChild(txt(el("text",{x:(L+R)/2,y:B+48,"text-anchor":"middle",fill:"#b4402a",
-    "font-size":12,"font-weight":600,"font-family":MONO}),""));
-  var rn=svg.appendChild(txt(el("text",{x:R,y:B+48,"text-anchor":"end",fill:"#2f7a52","font-size":12,
-    "font-weight":600,"font-family":MONO}),""));
+  var cap=document.createElement("p"); cap.className="sub-chart-cap";
+  var rg=document.createElement("b"), rf=document.createElement("b"), rn=document.createElement("b");
+  rg.style.cssText="color:#5f6368;font-family:var(--mono);display:inline-block;min-width:5.6em";
+  rf.style.cssText="color:#b4402a;font-family:var(--mono);display:inline-block;min-width:6em"+
+    (arm.k==="replay"?";border-bottom:1.4px solid #b4402a":"");
+  rn.style.cssText="color:#2f7a52;font-family:var(--mono)";
+  cap.appendChild(rg); cap.appendChild(rf); cap.appendChild(rn);
+  if(arm.k==="replay"){
+    var mk=document.createElement("span");
+    mk.style.cssText="color:#b4402a;font-weight:600;margin-left:10px";
+    mk.textContent="less forgetting!";
+    cap.appendChild(mk);
+  }
+  cell.appendChild(cap);
 
   function render(u){
     var endX=x0+(x1-x0)*u, i, last=0;
