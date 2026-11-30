@@ -523,13 +523,12 @@ mjx-container[display="true"]{margin:18px 0!important}
     <div class="grid3 split">
       <div data-rl="grid" style="display:contents"></div>
       <div class="cell" id="p-tv">
-        <div class="tvrow"><span>threshold</span><input id="tv-x" type="range" min="0" max="350" value="100" step="1" aria-label="Total-variation threshold"></div>
         <h4><span class="cell-tag">Prompt-level oscillations</span></h4>
+        <div class="tvrow"><span>threshold</span><input id="tv-x" type="range" min="0" max="350" value="100" step="1" aria-label="Total-variation threshold"></div>
         <svg class="chart" data-tv viewBox="0 0 330 196" role="img" aria-label="Density of per-prompt total variation for standard RL and replay, with a movable threshold that reports the share of prompts above it."></svg>
         <p class="sub-chart-cap">share with \(V(q)>\)<span data-tv="cut" class="tt">1.00</span>:
           <b style="color:var(--standard)" data-tv="std">0%</b> vs
-          <b style="color:var(--replay);border:1px solid var(--replay);border-radius:3px;padding:0 5px" data-tv="rep">0%</b></p>
-        <p class="sub-chart-cap mark" style="color:var(--replay)">less oscillations!</p>
+          <span style="display:inline-block;vertical-align:top;width:3.4em;white-space:nowrap"><b style="color:var(--replay);border:1px solid var(--replay);border-radius:3px;padding:0 5px" data-tv="rep">0%</b><span style="display:block;color:var(--replay);font-weight:600">less oscillations!</span></span></p>
       </div>
     </div>
   </div>
@@ -627,8 +626,9 @@ mjx-container[display="true"]{margin:18px 0!important}
 
   <section class="section" data-sub id="efficiency">
     <h2>Efficiency benefits of replay</h2>
-    <h3>Replay enables faster learning with larger learning rates</h3>
-    <p>Larger updates may amplify the learning&ndash;forgetting oscillations, making previously learned solutions too unlikely to sample within the finite sampling budget.</p>
+    <p>As observed <a href="#results">above</a>, training oscillates between learning and forgetting. Intuitively, larger updates may amplify these oscillations, making previously learned solutions too unlikely to sample within the finite sampling budget. Smaller learning rates may stabilize training but also slow learning. We therefore investigate whether replay can support larger learning rates than standard RL, with KL regularization as an additional baseline, by sweeping the learning rate from \(6\times10^{-7}\) to \(6\times10^{-6}\).</p>
+    <p>Standard RL collapses at learning rates of \(3\times10^{-6}\) and \(6\times10^{-6}\). KL regularization does not consistently prevent collapse, whereas replay remains stable and continues improving. By using a larger learning rate, replay reaches the performance frontier earlier and ultimately outperforms standard RL.</p>
+    <p>The learning and forgetting dynamics help explain why replay is more effective than simply restricting policy changes. KL regularization substantially constrains both attained gain and unrecovered loss, but does not necessarily yield less forgetting: KL at \(3\times10^{-6}\) attains lower gain and higher unrecovered loss than replay at \(6\times10^{-6}\). Replay keeps unrecovered loss low while continuing to learn, allowing larger updates to translate into sustained performance improvements. <span class="fig-src">(Paper, Section 4.4)</span></p>
   </section>
 </div>
 
@@ -637,7 +637,6 @@ mjx-container[display="true"]{margin:18px 0!important}
     <div class="panel-head">
       <div>
         <p class="panel-title">Replay supports larger learning rates and faster learning on <span class="tt">Math</span></p>
-        <p class="panel-sub" data-lr="note">Standard RL collapses at large learning rates of \(3\times10^{-6}\) and \(6\times10^{-6}\); KL regularization does not consistently prevent collapse, whereas replay maintains stable training.</p>
       </div>
       <div class="ctrls">
         <button class="ctl" data-lr="view" data-view="sweep" aria-pressed="true"
@@ -654,7 +653,6 @@ mjx-container[display="true"]{margin:18px 0!important}
       <span><i class="key" style="background:var(--standard)"></i>Standard</span>
       <span><i class="key" style="background:var(--replay)"></i>Replay</span>
       <span><i class="key" style="background:var(--kl)"></i>Standard + KL 0.01</span>
-      <span class="fig-src">line style = learning rate &middot; <span class="tt">(Paper, Figure 8)</span></span>
     </div>
   </div>
 </div>
@@ -857,11 +855,11 @@ function makeDecompCell(host,arm,p1,gg,ff,x0,x1,y0,y1){
   var s=p1.series[arm.k], g=gg.series[arm.k], f=ff?ff.series[arm.k]:null;
   var base=s[0][1];
   var cell=document.createElement("div"); cell.className="cell";
-  var sp=document.createElement("div"); sp.className="tvrow";
-  sp.setAttribute("aria-hidden","true"); cell.appendChild(sp);
   var hh=document.createElement("h4");
   var tg=document.createElement("span"); tg.className="cell-tag"; tg.textContent=arm.t;
   hh.appendChild(tg); cell.appendChild(hh);
+  var sp=document.createElement("div"); sp.className="tvrow";
+  sp.setAttribute("aria-hidden","true"); cell.appendChild(sp);
   var svg=el("svg",{"class":"chart",viewBox:"0 0 "+W+" "+H,role:"img"});
   svg.setAttribute("aria-label",arm.t+": mean pass@1 against the best attained so far, "+
     "split into attained gain and unrecovered loss");
@@ -903,15 +901,19 @@ function makeDecompCell(host,arm,p1,gg,ff,x0,x1,y0,y1){
   var cap=document.createElement("p"); cap.className="sub-chart-cap";
   var rg=document.createElement("b"), rf=document.createElement("b"), rn=document.createElement("b");
   rg.style.cssText="color:#5f6368;font-family:var(--mono);display:inline-block;min-width:5.1em";
-  rf.style.cssText="color:#b4402a;font-family:var(--mono);display:inline-block;min-width:5.5em"+
-    (arm.k==="replay"?";border-bottom:1.3px solid #b4402a":"");
+  rf.style.cssText="color:#b4402a;font-family:var(--mono);display:block";
   rn.style.cssText="color:#2f7a52;font-family:var(--mono)";
-  cap.appendChild(rg); cap.appendChild(rf); cap.appendChild(rn);
-  cell.appendChild(cap);
-  var mk=document.createElement("p"); mk.className="sub-chart-cap mark";
-  mk.style.color="#b4402a"; mk.textContent="less forgetting!";
+  /* the loss readout and its marker share one column, so the marker lands
+     directly under the number without moving the other two */
+  var lcol=document.createElement("span");
+  lcol.style.cssText="display:inline-block;vertical-align:top;width:5.5em;white-space:nowrap";
+  var mk=document.createElement("span");
+  mk.style.cssText="display:block;color:#b4402a;font-weight:600";
+  mk.textContent="less forgetting!";
   if(arm.k!=="replay") mk.style.visibility="hidden";
-  cell.appendChild(mk);
+  lcol.appendChild(rf); lcol.appendChild(mk);
+  cap.appendChild(rg); cap.appendChild(lcol); cap.appendChild(rn);
+  cell.appendChild(cap);
 
   function render(u){
     var endX=x0+(x1-x0)*u, i, last=0;
@@ -1172,19 +1174,19 @@ function traceCell(host,spec,opts){
 
   [0,50,100].forEach(function(v){
     svg.appendChild(el("line",{x1:L,y1:Y(v),x2:R,y2:Y(v),stroke:"#eef0f2","stroke-width":1}));
-    svg.appendChild(txt(el("text",{x:L-6,y:Y(v)+3.5,"text-anchor":"end",fill:"#8a8f96",
-      "font-size":11,"font-family":MONO}),String(v)));
+    svg.appendChild(txt(el("text",{x:L-6,y:Y(v)+3,"text-anchor":"end",fill:"#8a8f96",
+      "font-size":9.5,"font-family":MONO}),String(v)));
   });
   (spec.xticks||[]).forEach(function(v){
     if(v<x0-1||v>x1+1) return;
     svg.appendChild(el("line",{x1:X(v),y1:B,x2:X(v),y2:B+4,stroke:"#c9ced3","stroke-width":1}));
-    svg.appendChild(txt(el("text",{x:X(v),y:B+15,"text-anchor":"middle",fill:"#8a8f96",
-      "font-size":11,"font-family":MONO}),v>=1000?(v/1000)+"k":String(v)));
+    svg.appendChild(txt(el("text",{x:X(v),y:B+14,"text-anchor":"middle",fill:"#8a8f96",
+      "font-size":9.5,"font-family":MONO}),v>=1000?(v/1000)+"k":String(v)));
   });
   svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
   svg.appendChild(txt(el("text",{x:(L+R)/2,y:H-4,"text-anchor":"middle",fill:"#8a8f96",
-    "font-size":11}),"training step t"));
-  var yl=txt(el("text",{x:L-34,y:(T+B)/2,fill:"#8a8f96","font-size":11,"text-anchor":"middle"}),"pass@1 (%)");
+    "font-size":9.5}),"training step t"));
+  var yl=txt(el("text",{x:L-34,y:(T+B)/2,fill:"#8a8f96","font-size":9.5,"text-anchor":"middle"}),"pass@1 (%)");
   yl.setAttribute("transform","rotate(-90 "+(L-34)+" "+((T+B)/2)+")");
   svg.appendChild(yl);
   if(opts.subInChart){
@@ -1215,9 +1217,9 @@ function traceCell(host,spec,opts){
 (function(){
   var two=document.querySelector("[data-two]");
   if(two && QUAL.length>=3){
-    traceCell(two,QUAL[2],{keys:["standard"],H:166,subInChart:true,
+    traceCell(two,QUAL[2],{keys:["standard"],H:146,subInChart:true,
       tag:"(1) Oscillation"});
-    traceCell(two,QUAL[0],{keys:["standard"],H:166,subInChart:true,
+    traceCell(two,QUAL[0],{keys:["standard"],H:146,subInChart:true,
       tag:"(2) Unrecovered loss"});
     observeAnims(document.getElementById("p-two"));
   }
