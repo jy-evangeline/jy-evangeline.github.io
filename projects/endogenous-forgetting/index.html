@@ -133,8 +133,7 @@ button.ctl.icon svg{display:block}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8rem;color:var(--muted);align-items:center}
 /* the three cells of the RL panel close on the same line, whatever each chart's height */
 #p-rl .cell{display:flex;flex-direction:column}
-#p-rl .cell > .chart + .sub-chart-cap,
-#p-rl .cell > .chart ~ input[type=range]{margin-top:auto}
+#p-rl .cell > .chart + .sub-chart-cap{margin-top:auto}
 #p-rl .cell > .sub-chart-cap{margin-bottom:0}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .key{width:16px;height:3px;border-radius:2px;flex:none}
@@ -520,8 +519,8 @@ mjx-container[display="true"]{margin:18px 0!important}
       <div data-rl="grid" style="display:contents"></div>
       <div class="cell" id="p-tv">
         <h4><span class="cell-tag">Prompt-level oscillations</span></h4>
+        <input id="tv-x" type="range" min="0" max="350" value="100" step="1" aria-label="Total-variation cutoff" style="display:block;width:100%;max-width:100%;margin:0 0 6px">
         <svg class="chart" data-tv viewBox="0 0 330 226" role="img" aria-label="Density of per-prompt total variation for standard RL and replay, with a movable cutoff that reports the share of prompts above it."></svg>
-        <input id="tv-x" type="range" min="0" max="350" value="100" step="1" aria-label="Total-variation cutoff" style="display:block;width:100%;max-width:100%;margin:2px 0 7px">
         <p class="sub-chart-cap">share with \(V(q)>\)<span data-tv="cut" class="tt">1.00</span>:
           <b style="color:var(--standard)" data-tv="std">0%</b> vs
           <b style="color:var(--replay);border:1px solid var(--replay);border-radius:3px;padding:0 5px" data-tv="rep">0%</b>
@@ -563,6 +562,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
   <section class="section" data-sub id="sustained">
     <h2>Replay helps sustain learning</h2>
+    <p>Although attained gains continue to accumulate, pass@1 under standard RL begins to plateau early as growing unrecovered loss increasingly offsets these gains. Replay substantially suppresses this accumulation of forgetting, allowing pass@1 to continue improving while preserving higher solution coverage.</p>
     <p>Under standard RL, pass@1 improves while pass@128 substantially declines, with unrecovered forgetting accumulating throughout training. Replay reduces \(\mathcal F^{\mathrm{unrec}}(t)\), preserving more solution coverage and yielding better final pass@1.</p>
   </section>
 </div>
@@ -590,7 +590,6 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0;padding-top:0">
-    <p>Although attained gains continue to accumulate, pass@1 under standard RL begins to plateau early as growing unrecovered loss increasingly offsets these gains. Replay substantially suppresses this accumulation of forgetting, allowing pass@1 to continue improving while preserving higher solution coverage.</p>
     <h3>Case study: forgetting can eliminate the learning signal</h3>
     <p>On <span class="tt">Cryptarithm</span>, standard RL largely stops improving within 150 steps. As the model forgets previously solved prompts, it stops sampling correct responses for them, leaving no group-relative learning signal, and the fraction of training prompts with non-zero group-relative advantages drops rapidly to zero &mdash; at which point there is nothing left to learn from. Replay recovers previously forgotten prompts and maintains a higher fraction.</p>
   </section>
@@ -900,14 +899,15 @@ function makeDecompCell(host,arm,p1,gg,ff,x0,x1,y0,y1){
 
   var cap=document.createElement("p"); cap.className="sub-chart-cap";
   var rg=document.createElement("b"), rf=document.createElement("b"), rn=document.createElement("b");
-  rg.style.cssText="color:#5f6368;font-family:var(--mono);display:inline-block;min-width:5.6em";
-  rf.style.cssText="color:#b4402a;font-family:var(--mono);display:inline-block;min-width:6em"+
-    (arm.k==="replay"?";border-bottom:1.4px solid #b4402a":"");
+  cap.style.fontSize=".72rem";
+  rg.style.cssText="color:#5f6368;font-family:var(--mono);display:inline-block;min-width:5.1em";
+  rf.style.cssText="color:#b4402a;font-family:var(--mono);display:inline-block;min-width:5.5em"+
+    (arm.k==="replay"?";border-bottom:1.3px solid #b4402a":"");
   rn.style.cssText="color:#2f7a52;font-family:var(--mono)";
   cap.appendChild(rg); cap.appendChild(rf); cap.appendChild(rn);
   if(arm.k==="replay"){
     var mk=document.createElement("span");
-    mk.style.cssText="color:#b4402a;font-weight:600;margin-left:10px";
+    mk.style.cssText="color:#b4402a;font-weight:600;margin-left:8px";
     mk.textContent="less forgetting!";
     cap.appendChild(mk);
   }
