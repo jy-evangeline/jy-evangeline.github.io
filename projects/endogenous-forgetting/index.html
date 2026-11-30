@@ -643,8 +643,8 @@ mjx-container[display="true"]{margin:18px 0!important}
         <span class="ctl-read">step <span data-lr="step">0</span></span>
       </div>
     </div>
-    <svg class="chart" data-lr viewBox="0 0 640 276" role="img" aria-label="Learning-rate sweep on Math: standard RL collapsing at large learning rates, the best-pass@1 frontier with each run behind it, and attained gain plotted against unrecovered loss."></svg>
-    <div class="legend" style="margin-top:12px">
+    <svg class="chart" data-lr viewBox="0 0 640 202" role="img" aria-label="Learning-rate sweep on Math: standard RL collapsing at large learning rates, the best-pass@1 frontier with each run behind it, and attained gain plotted against unrecovered loss."></svg>
+    <div class="legend" style="margin-top:2px;justify-content:center">
       <span><i class="key" style="background:var(--standard)"></i>Standard</span>
       <span><i class="key" style="background:var(--replay)"></i>Replay</span>
       <span><i class="key" style="background:var(--kl)"></i>Standard + KL 0.01</span>
@@ -1920,7 +1920,7 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
   var svg=root.querySelector("svg[data-lr]");
   var COL={standard:"#123b5d",replay:"#e66a2c",kl:"#8daa86"};
   var DASH={"6e-7":"1.5 3","1e-6":"","3e-6":"6 3","6e-6":"9 3 2 3"};
-  var W=640,H=232;
+  var W=640,H=202;
   var g=el("g",{}); svg.appendChild(g);
   var mode="sweep", TMAX=3000;
 
@@ -1967,7 +1967,7 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
     var over=prev-(B-2); if(over>0) items.forEach(function(it){ it.ty-=over; });
     items.forEach(function(it){
       g.appendChild(txt(el("text",{x:(it.x+6).toFixed(1),y:(Math.max(it.ty,T+6)+3.2).toFixed(1),
-        fill:it.c,"font-size":12,"font-family":MONO,"text-anchor":"start"}),it.s));
+        fill:it.c,"font-size":9.5,"font-family":MONO,"text-anchor":"start"}),it.s));
     });
   }
 
@@ -1999,7 +1999,7 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
 
   views.sweep=function(u){
     var t=TMAX*u;
-    var BA=[76,250,50,204], BB=[392,540,50,204];
+    var BA=[76,250,34,158], BB=[392,540,34,158];
 
     /* (1) collapse */
     head(BA,"1 ","Standard RL collapses at large learning rates");
@@ -2034,7 +2034,7 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
   };
 
   views.trade=function(u){
-    var t=TMAX*u, BX=[70,566,38,210];
+    var t=TMAX*u, BX=[70,566,28,158];
     var A=ax(BX,[0,3,6,9,12,15],[0,4,8,12,16],0,15.2,0,16.6,
       "unrecovered loss  Fᵘⁿʳᵉᶜ (pp)  —  better ←",
       "attained gain  Gᵃᵗᵗ (pp)");
