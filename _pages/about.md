@@ -53,7 +53,7 @@ I am also fortunate to work with many great scholars and mentors, and I’m deep
 
 **Endogenous Forgetting in RL Post-Training**  
 **Jingyan Shen**, [Stephanie Milani](https://stephmilani.github.io/), [Akshay Krishnamurthy](https://www.microsoft.com/en-us/research/people/akshaykr/), [Jordan T. Ash](https://www.jordantash.com/)  
-<span style="color:blue;">Preprint</span> 2026<span class="pc-links"><a href="https://arxiv.org/abs/2611.35529">Paper</a></span>
+<span style="color:blue;">Preprint</span> 2026<span class="pc-links"><a href="https://arxiv.org/abs/2611.35529">Paper</a><a href="/projects/endogenous-forgetting/">Website</a></span>
 
 </div>
 </div>
@@ -115,7 +115,7 @@ I am also fortunate to work with many great scholars and mentors, and I’m deep
     <div>
       <a class="pc-title" href="https://arxiv.org/abs/2611.35529">Endogenous Forgetting in RL Post-Training</a>
       <span class="pc-authors"><b>Jingyan Shen</b>, Stephanie Milani, Akshay Krishnamurthy, Jordan T. Ash</span>
-      <span class="pc-links"><a href="https://arxiv.org/abs/2611.35529">Paper</a></span>
+      <span class="pc-links"><a href="https://arxiv.org/abs/2611.35529">Paper</a><a href="/projects/endogenous-forgetting/">Website</a></span>
     </div>
   </li>
   <li class="pc">

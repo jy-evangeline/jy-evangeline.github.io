@@ -1,0 +1,2334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--#ARTIFACT-->
+<title>Endogenous Forgetting in RL Post-Training</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<style>
+/* Single centred column of prose, with charts and paper figures breaking out
+   wider. Series colours are taken from the paper's own plots: navy = standard
+   RL, orange = replay. Light-only, to match the white paper figures. */
+:root{
+  --ink:#1d1d1f;
+  --ink-2:#3c4043;
+  --muted:#5f6368;
+  --faint:#8a8f96;
+  --line:#e6e6e6;
+  --line-2:#eef0f2;
+  --bg:#ffffff;
+  --card:#f7f8fa;
+  --accent:#1b4f8a;
+  --accent-soft:#eef3fa;
+  --standard:#123b5d;
+  --replay:#e66a2c;
+  --ordered:#4c5b8a;
+  --shuffled:#e39a32;
+  --kl:#8daa86;
+  --gain:#2f7a52;
+  --loss:#b4402a;
+  --hl:#fdecd9;
+  --prose:1068px;
+  --wide:1068px;
+  --radius:8px;
+  --sans:"Noto Sans",-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-size:17px;line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:var(--prose);margin:0 auto;
+  padding-left:max(20px,env(safe-area-inset-left,0px));
+  padding-right:max(20px,env(safe-area-inset-right,0px))}
+.wide{max-width:var(--wide);margin:0 auto;
+  padding-left:max(20px,env(safe-area-inset-left,0px));
+  padding-right:max(20px,env(safe-area-inset-right,0px))}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+img{max-width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.skip-link{position:absolute;left:-9999px;top:0;background:var(--ink);color:#fff;padding:8px 14px;z-index:100}
+.skip-link:focus{left:8px;top:8px}
+
+/* ---------- nav ---------- */
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rgba(255,255,255,.94);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:21;background:#fff}
+.nav .inner{max-width:var(--prose);margin:0 auto;display:flex;align-items:center;gap:22px;height:48px;
+  padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.nav-links{display:flex;gap:18px;font-size:14px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;flex:1}
+.nav-links::-webkit-scrollbar{display:none}
+.nav-links a{color:var(--muted);padding:13px 0;border-bottom:2px solid transparent}
+.nav-links a:hover{color:var(--ink);text-decoration:none}
+.nav-links a.active{color:var(--ink);border-bottom-color:var(--accent)}
+
+/* ---------- hero ---------- */
+.hero{text-align:center;padding-block:56px 14px}
+.hero h1{font-size:clamp(1.9rem,5vw,2.55rem);line-height:1.18;margin:0 0 22px;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+.authors{font-size:1.1rem;line-height:1.9;margin:0 auto 4px}
+.author-entry{display:inline-block;white-space:nowrap;margin:0 .2em}
+.authors sup,.affils sup,.note sup{font-size:.66em;color:var(--ink-2);margin-left:1px}
+.affils{color:var(--muted);font-size:.97rem;margin:0 auto 6px;display:flex;flex-wrap:wrap;justify-content:center;gap:2px 22px}
+.note{color:var(--muted);font-size:.88rem;margin:0 0 22px}
+.btn-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:0 0 8px}
+.btn{display:inline-flex;align-items:center;gap:8px;background:#222;color:#fff;border-radius:999px;
+  padding:9px 19px;font-size:.94rem;font-weight:500;border:0;cursor:pointer;line-height:1.3}
+.btn:hover{background:#000;text-decoration:none;color:#fff}
+.btn-soon{background:#a0a3a8;cursor:default}
+.btn-soon:hover{background:#a0a3a8}
+.soon-tag{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;background:rgba(255,255,255,.22);border-radius:99px;padding:1px 7px}
+
+/* ---------- body ---------- */
+.lead{font-size:1.1rem;line-height:1.7;color:var(--ink-2);margin:20px 0 14px}
+.lead .hl{background:var(--hl);padding:0 .15em}
+.section{padding-block:38px 8px;border-top:1px solid var(--line);scroll-margin-top:58px}
+.section h2{font-size:1.72rem;margin:0 0 16px;letter-spacing:-.005em;line-height:1.25;font-weight:700;text-wrap:balance}
+.section h3{font-size:1.2rem;margin:32px 0 10px;font-weight:600}
+.section[data-sub] h2{font-size:1.34rem}
+.section p{margin:0 0 14px}
+ul.clean{margin:0 0 16px;padding-left:1.2rem}
+ul.clean li{margin-bottom:.4em}
+ul.nomark{list-style:none;padding-left:0}
+code,.tt{font-family:var(--mono);font-size:.88em;background:var(--card);padding:1px 5px;border-radius:4px}
+.small-note{font-size:.9rem;color:var(--muted)}
+
+/* ---------- callout ---------- */
+.callout{background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:0 var(--radius) var(--radius) 0;
+  padding:14px 18px;margin:22px 0}
+.callout .k{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:700;display:block;margin-bottom:4px}
+.callout p{margin:0;font-size:.99rem}
+
+/* ---------- figures ---------- */
+figure{margin:24px 0 30px}
+figure img{width:100%;height:auto;display:block}
+figcaption{font-size:.91rem;color:var(--muted);margin-top:12px;line-height:1.55}
+figcaption b{color:var(--ink-2)}
+.fig-src{color:var(--faint)}
+
+/* ---------- panels ---------- */
+.panel{border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin:16px 0 12px;background:var(--bg)}
+.wide + .wrap > .section{padding-top:20px}
+.panel-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}
+.panel-title{font-weight:600;font-size:1rem;margin:0}
+.panel-sub{font-size:.82rem;color:var(--muted);margin:2px 0 0}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ctl-sep{width:1px;height:20px;background:var(--line);flex:none}
+button.ctl{font-family:inherit;font-size:.85rem;font-weight:500;cursor:pointer;background:var(--card);
+  color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 13px}
+button.ctl:hover{border-color:var(--accent);color:var(--accent)}
+button.ctl[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+input[type=range]{accent-color:var(--accent);width:170px;max-width:46vw}
+button.ctl.icon{padding:5px 11px;display:inline-flex;align-items:center;justify-content:center;line-height:0}
+button.ctl.icon svg{display:block}
+.ctl-read{font-family:var(--mono);font-size:.84rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8rem;color:var(--muted);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.key{width:16px;height:3px;border-radius:2px;flex:none}
+.grid4{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media (max-width:520px){.grid4{grid-template-columns:1fr}}
+#p-crypt .grid4{grid-template-columns:repeat(4,1fr);gap:10px}
+#p-crypt .cell h4{min-height:0;white-space:nowrap}
+@media (max-width:900px){#p-crypt .grid4{grid-template-columns:repeat(2,1fr);gap:14px}}
+@media (max-width:520px){#p-crypt .grid4{grid-template-columns:1fr}}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:860px){.grid3{grid-template-columns:1fr}}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+@media (max-width:700px){.grid2{grid-template-columns:1fr}}
+.cell.trace h4{min-height:0;margin-bottom:1px}
+.cell-tag{font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);
+  font-weight:700;margin:0 7px 0 0}
+.cell-sub{font-size:.79rem;color:var(--muted);margin:0 0 6px}
+.cell h4 .cell-sub{display:inline;margin:0;font-weight:400}
+.grid3.split{gap:18px}
+.grid3.split > .cell + .cell{border-left:1px solid var(--line);padding-left:18px}
+.grid3.split > .cell h4{min-height:3.2em;margin-bottom:6px}
+#p-sft .grid3.split > .cell h4{min-height:0;margin-bottom:6px}
+.grid3.split .cell-tag{letter-spacing:.04em;font-size:.645rem;margin-right:6px;white-space:nowrap}
+.grid3.split .cell h4 .cell-sub{font-size:.72rem;white-space:nowrap}
+.cell h4 .cell-note{display:block;font-weight:600;margin-top:2px}
+
+@media (max-width:860px){.grid3.split > .cell + .cell{border-left:0;padding-left:0}}
+.cell{min-width:0}
+ol.qs{list-style:none;margin:20px 0 18px;padding:0;counter-reset:q}
+ol.qs > li{counter-increment:q;position:relative;padding-left:40px;margin-bottom:18px;
+  font-size:1.06rem;line-height:1.5;color:var(--ink);font-weight:650}
+ol.qs > li .tldr{font-weight:400}
+ol.qs > li::before{content:"Q" counter(q);position:absolute;left:0;top:.18em;font-size:.68rem;
+  font-weight:700;letter-spacing:.06em;color:var(--accent);background:var(--accent-soft);
+  border-radius:5px;padding:3px 7px;font-family:var(--mono)}
+ol.qs ul{list-style:disc;margin:8px 0 0;padding-left:19px;font-size:.93rem;color:var(--muted)}
+ol.qs ul li{margin:0 0 5px;line-height:1.55}
+.tldr{margin:10px 0 0;font-size:1.02rem;color:var(--ink-2);line-height:1.6}
+.tldr .k{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);
+  font-weight:700;margin-right:8px}
+.sub-chart{margin-top:22px;padding-top:16px;border-top:1px solid var(--line-2)}
+.sub-chart-cap{font-size:.8rem;color:var(--muted);margin:0 0 6px}
+.sub-chart-cap.kv2{display:grid;grid-template-columns:auto auto;justify-content:center;column-gap:12px;row-gap:1px}
+.sub-chart-cap strong{color:var(--ink-2);font-weight:600}
+.cell h4{font-size:.82rem;font-weight:600;margin:0 0 2px;color:var(--ink-2);min-height:2.2em}
+#p-exo .cell h4{min-height:0}
+#p-qual .cell h4{min-height:2.9em}
+#p-exo .cell:last-child h4{font-weight:700;color:var(--ink)}
+#p-exo .cell-sub{margin:0 0 2px}
+svg.chart{display:block;width:100%;height:auto}
+/* the single-setting result figures are shown smaller */
+#p-passk{max-width:860px;margin-left:auto;margin-right:auto}
+#p-rl .grid3.split .cell h4{min-height:0;margin-bottom:6px}
+#p-rl [data-rl="grid"] > .cell + .cell,
+#p-rl .grid3.split > #p-tv{border-left:1px solid var(--line);padding-left:18px}
+@media (max-width:860px){#p-rl [data-rl="grid"] > .cell + .cell,
+  #p-rl .grid3.split > #p-tv{border-left:0;padding-left:0}}
+/* legends ride along in the header row instead of claiming a line of their own */
+.panel-head .legend{margin:0;font-size:.8rem}
+.ctrls .legend{gap:14px}
+
+/* ---------- bibtex ---------- */
+pre.bib{font-family:var(--mono);font-size:.8rem;line-height:1.6;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);padding:16px;overflow-x:auto;margin:10px 0 0}
+.copy-row{display:flex;justify-content:flex-end;margin-top:8px}
+
+footer{border-top:1px solid var(--line);margin-top:40px;padding-block:28px 48px;font-size:.88rem;color:var(--muted);text-align:center}
+footer p{margin:0 0 6px}
+/* ---------- floating contents ---------- */
+.toc{display:none}
+@media (min-width:1400px){
+  .nav{display:none}
+  .toc{display:block;position:fixed;top:0;left:18px;bottom:0;overflow-y:auto;z-index:15;
+    width:clamp(148px,calc((100vw - 1108px)/2 - 26px),248px);
+    padding:30px 8px 40px 0;scrollbar-width:thin}
+  .toc ol{list-style:none;margin:0;padding:0}
+  .toc .toc-k{font-size:.66rem;letter-spacing:.11em;text-transform:uppercase;color:var(--faint);
+    font-weight:700;margin:0 0 9px 12px}
+  .toc a{display:block;color:var(--muted);font-size:.775rem;line-height:1.35;
+    padding:4px 0 4px 12px;border-left:2px solid var(--line-2);text-decoration:none;
+    text-wrap:pretty}
+  .toc a:hover{color:var(--ink);border-left-color:var(--faint);text-decoration:none}
+  .toc a.sub{padding-left:22px;font-size:.735rem;color:var(--faint)}
+  .toc a.active{color:var(--accent);border-left-color:var(--accent)}
+}
+.section h3{scroll-margin-top:26px}
+mjx-container{overflow-x:auto;overflow-y:hidden;max-width:100%}
+mjx-container[display="true"]{margin:18px 0!important}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<nav class="nav">
+  <div class="inner">
+    <div class="nav-links">
+      <a href="#overview">Overview</a>
+      <a href="#curriculum">Curriculum</a>
+      <a href="#metrics">Metrics</a>
+      <a href="#sft">SFT experiment</a>
+      <a href="#replay">Replay</a>
+      <a href="#results">Reduces forgetting</a>
+      <a href="#sustained">Sustains learning</a>
+      <a href="#efficiency">Efficiency</a>
+      <a href="#bibtex">Citation</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero wrap">
+  <h1>Endogenous Forgetting in RL Post-Training</h1>
+  <p class="authors">
+    <span class="author-entry">Jingyan Shen<sup>1</sup></span>
+    <span class="author-entry">Stephanie Milani<sup>2</sup></span>
+    <span class="author-entry">Akshay Krishnamurthy<sup>2</sup></span>
+    <span class="author-entry">Jordan T. Ash<sup>2</sup></span>
+  </p>
+  <div class="affils">
+    <span><sup>1</sup>New York University</span>
+    <span><sup>2</sup>Microsoft Research NYC</span>
+  </div>
+  <p class="note">Work partially completed during an internship at Microsoft Research NYC.</p>
+  <div class="btn-row">
+    <a class="btn" href="https://www.alphaxiv.org/abs/2611.35529" target="_blank" rel="noopener">Paper</a>
+    <!-- TODO: swap for a real link once the repo is public. -->
+    <span class="btn btn-soon">Code <span class="soon-tag">soon</span></span>
+    <a class="btn" href="#bibtex">BibTeX</a>
+  </div>
+</header>
+
+<main id="main">
+
+<div class="wrap">
+  <section class="section" id="overview" style="border-top:0">
+    <p class="lead">Sustained progress in RL post-training requires both improving the model's capabilities and retaining those it has already acquired. In this work, we try to understand whether continued RL preserves capabilities inherited from pretraining or acquired during RL itself, and how their loss can contribute to training instability and limit further progress.</p>
+    <p>Degradation of previously acquired capabilities is reminiscent of <em>catastrophic forgetting</em>, studied extensively within the context of continual learning (<a href="https://arxiv.org/abs/1802.07569">Parisi et al., 2019</a>). This literature considers a model trained on tasks in sequence, such that optimization on the current dataset deteriorates the model's capability on preceding tasks (<a href="https://doi.org/10.1016/S0079-7421(08)60536-8">McCloskey &amp; Cohen, 1989</a>). As such, catastrophic forgetting is an <strong>exogenous</strong> phenomenon, a consequence of fitting parameters on a user-specified task sequence.</p>
+    <p>This paper considers a more subtle version of forgetting in language model post-training, occurring even when RL is carried out on a fixed training dataset, with prompts drawn i.i.d. at each optimization step. Even in this benign setting, the on-policy nature of RL induces non-stationarity. That is, both the distribution of prompts receiving a training signal and the distribution of responses being reinforced are policy-dependent. This induces an <strong>endogenous curriculum</strong>, skewing the effective training distribution in a way that can degrade model capabilities.</p>
+  </section>
+</div>
+
+<div class="wide">
+  <div class="panel" id="p-exo" style="position:relative">
+    <div class="panel-head" style="position:absolute;top:16px;right:16px;margin:0;z-index:1">
+      <div class="ctrls"><button class="ctl icon" data-act="replay" aria-label="Play animation"></button></div>
+    </div>
+    <div class="grid2" data-exo></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="section" style="border-top:0">
+    <p>This can have two negative consequences:</p>
+    <ul class="clean nomark">
+      <li><strong>(1) Oscillation between learning and forgetting.</strong> The policy may drift slowly from previously mastered prompts, which oscillate between being learned and unlearned, damaging post-training sample efficiency.</li>
+      <li><strong>(2) Unrecovered loss.</strong> More severely, the policy might rapidly move so far away that it is unable to produce rewarding sequences even occasionally. Because recovery would require sampling a correct rollout, which the updated policy cannot, the model does not regain the capability.</li>
+    </ul>
+    <p>We refer to both of these phenomena as <strong>endogenous forgetting</strong>, and both appear on individual test prompts.</p>
+    <div class="callout">
+      <span class="k">Definition</span>
+      <p>We define <strong>endogenous forgetting</strong> as the erosion of previously acquired capabilities caused by drift that the learning algorithm itself induces on the effective training distribution, even though the underlying dataset is held fixed.</p>
+    </div>
+  </section>
+</div>
+
+<div class="wide">
+  <div class="panel" id="p-two">
+    <div class="panel-head">
+      <div>
+        <p class="panel-title">Examples of endogenous forgetting</p>
+      </div>
+      <p class="panel-sub" style="margin:2px 0 0;font-size:.8rem;text-align:right">Estimated pass@1 for <em>one test prompt</em> over training steps \(t\) under standard RL.</p>
+    </div>
+    <div class="grid2" data-two></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="section" style="border-top:0">
+    <p>In this paper we study two questions:</p>
+    <ol class="qs">
+      <li>How does the endogenous curriculum affect RL post-training?
+        <p class="tldr"><span class="k">TL;DR</span> Training on the same successful RL trajectories in temporal rather than shuffled order increases forgetting and prompt-level oscillations, even without RL-specific optimization.</p>
+      </li>
+      <li>How to mitigate endogenous forgetting?
+        <p class="tldr"><span class="k">TL;DR</span> Successful-trajectory replay in RL can reduce forgetting and oscillations, preserve or expand large-\(k\) solution coverage, and achieve comparable or higher final pass@1 than standard RL.</p>
+      </li>
+    </ol>
+  </section>
+</div>
+
+<div class="wrap">
+  <section class="section" id="curriculum">
+    <h2>Endogenous non-stationarity in RL post-training</h2>
+    <p>In GRPO, a group of \(G\) rollouts for one prompt is scored by the group-relative advantage</p>
+    \[\hat A_i = R(q,o_i) - \tfrac{1}{G}\sum\nolimits_{j=1}^{G} R(q,o_j),\]
+    <p>so under binary rewards an <em>all-correct</em> group and an <em>all-incorrect</em> group both give \(\operatorname{Var}(R(q,o_i))=0\) and provide no policy-gradient signal. Writing the distribution over \(q,\mathbf{o}\) that contributes non-zero gradient:</p>
+    \[\mu_t(q,\mathbf{o})\;\propto\;\mathcal{D}_{\mathrm{tr}}(q)\prod_{i=1}^{G}\pi_t(o_i\mid q)\,\mathbf{1}\!\left[\operatorname{Var}\!\left(R(q,o_i)\right)>0\right]\]
+    <p>Because \(\mu_t\) depends on the changing \(\pi_\theta\), there are two forms of non-stationarity:</p>
+    <ul class="clean">
+      <li><strong>First</strong>, the effective prompt distribution changes as the policy's probability of generating a non-zero advantage group evolves.</li>
+      <li><strong>Second</strong>, the conditional response distribution \(\pi_t(o\mid q)\) changes over the course of training, even for a fixed prompt.</li>
+    </ul>
+    <p>The endogenous shift arises whenever training responses are sampled from an evolving policy. <span class="fig-src">(Paper, Appendix B.1)</span></p>
+  </section>
+</div>
+
+
+<div class="wrap">
+  <section class="section" id="metrics">
+    <h2>Measuring learning and forgetting</h2>
+    <p>Simply measuring pass@\(k\) during training masks that some prompts may experience performance degradation while overall performance increases. To disentangle these dynamics we introduce two metrics.</p>
+    <p><strong>Decomposing learning and forgetting.</strong> Let \(m(q,t)\) be the pass@1 on prompt \(q\) at checkpoint \(t\), and \(m^\star(q,t)=\max_{\tau\le t} m(q,\tau)\) the best attained so far:</p>
+    \[\mathcal G^{\mathrm{att}}(t)=\mathbb E_{q\sim\mathcal D_{\mathrm{eval}}}\!\left[m^\star(q,t)-m(q,0)\right],\qquad
+      \mathcal F^{\mathrm{unrec}}(t)=\mathbb E_{q\sim\mathcal D_{\mathrm{eval}}}\!\left[m^\star(q,t)-m(q,t)\right]\]
+    <p>The <em>attained gain</em> measures the increase from initial to best performance up to \(t\); the <em>unrecovered loss</em> measures the gap between the best attained so far and current performance. Together they decompose the net pass@1 gain exactly:</p>
+    \[\underbrace{\bar m(t)-\bar m(0)}_{\text{net pass@1 gain}}=\mathcal G^{\mathrm{att}}(t)-\mathcal F^{\mathrm{unrec}}(t)\]
+    <p>This reveals how aggregate improvement can coexist with forgetting.</p>
+    <p><strong>Measuring stability.</strong> Summing a prompt's absolute checkpoint-to-checkpoint changes gives total variation,</p>
+    \[V(q)=\sum\nolimits_{t=1}^{T}\left|m(q,t)-m(q,t-1)\right|.\]
+    <p>For a prompt whose performance changes monotonically, \(V(q)=\left|m(q,T)-m(q,0)\right|\le 1\), so values above one necessarily involve oscillations between learning and forgetting.</p>
+  </section>
+</div>
+
+<div class="wide">
+  <div class="panel" id="p-decomp">
+    <div class="grid3 split" data-stab>
+      <div class="cell trace">
+        <h4><span class="cell-tag">Decomposition of learning and forgetting</span></h4>
+        <svg class="chart" data-decomp viewBox="0 0 360 202" role="img" aria-label="A prompt's success probability over checkpoints with its running peak, shading attained gain and unrecovered loss"></svg>
+      </div>
+    </div>
+    <div class="legend" style="margin-top:10px">
+      <span><i class="key" style="background:var(--standard)"></i>m(q,&thinsp;t) = pass@1</span>
+      <span><i class="key" style="background:var(--faint)"></i>running peak</span>
+      <span>net <span data-d="net">0.00</span></span>
+      <span style="margin-left:auto"><i class="key" style="background:var(--gain)"></i>step increases \(m(q,t)\)</span>
+      <span><i class="key" style="background:var(--loss)"></i>step decreases \(m(q,t)\)</span>
+      <button class="ctl icon" data-act="replay" aria-label="Play animation" style="margin-left:12px"></button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="section" id="sft">
+    <h2>Effect of endogenous non-stationarity</h2>
+    <p>To isolate the effect of the induced non-stationary data distribution from other aspects of RL optimization, we conduct an offline SFT experiment. We first collect all trajectories with <em>positive advantage</em> generated throughout RL training. Starting from the same base policy, we train two SFT variants for one epoch, each making a single pass through these data:</p>
+    <ul class="clean">
+      <li><strong>Ordered SFT</strong>, which preserves the endogenous curriculum by presenting trajectories in the order they were generated during RL.</li>
+      <li><strong>Shuffled SFT</strong>, which removes the curriculum by randomly permuting the same trajectories before training.</li>
+    </ul>
+    <div class="panel" id="p-orders" style="position:relative">
+      <div class="panel-head" style="position:absolute;right:12px;bottom:10px;margin:0;z-index:1">
+        <div class="ctrls"><button class="ctl icon" data-act="replay" aria-label="Play animation"></button></div>
+      </div>
+      <svg class="chart" data-orders viewBox="0 0 640 192" role="img" aria-label="A strip of GRPO rollout groups across RL steps. The positive-advantage rollouts drop down into a dataset, which is then shown twice: once in the order RL generated it, once randomly permuted."></svg>
+    </div>
+  </section>
+</div>
+
+<div class="wrap">
+  <section class="section" style="border-top:0">
+    <p>Ordered SFT reaches higher final attained gains but incurs greater unrecovered loss, meaning it forgets more over the course of training than shuffled SFT.</p>
+    <p>Despite higher attained gain, Ordered SFT achieves lower final pass@1 due to greater unrecovered loss. It also shows greater degradation in solution coverage, with lower final pass@64 than Shuffled SFT. Since large-\(k\) pass@\(k\) is more sensitive to changes on low-success prompts, this suggests greater coverage loss on prompts the model solves only rarely.</p>
+    <p>Measuring the cumulative change in each prompt's success probability with the total variation \(V(q)\) defined above, Ordered SFT shows a longer right tail than Shuffled SFT, indicating larger accumulated oscillations in estimated prompt-level success probabilities. It also yields a smaller fraction of prompts with monotonic improvement.</p>
+  </section>
+</div>
+
+<div class="wide">
+  <div class="panel" id="p-sft">
+    <div class="panel-head">
+      <div>
+        <p class="panel-title">Comparison of Ordered SFT and Shuffled SFT</p>
+      </div>
+      <div class="ctrls">
+        <button class="ctl icon" data-act="replay" aria-label="Play animation"></button>
+        <span class="legend">
+          <span><i class="key" style="background:var(--ordered)"></i>Ordered SFT</span>
+          <span><i class="key" style="background:var(--shuffled)"></i>Shuffled SFT</span>
+        </span>
+      </div>
+    </div>
+    <div class="grid3 split" id="p-tvsft">
+      <div class="cell">
+        <h4><span class="cell-tag">Attained gain and unrecovered loss</span></h4>
+        <svg class="chart" data-sftd viewBox="0 0 330 244" role="img" aria-label="Mean pass@1 and the best attained so far for Ordered and Shuffled SFT, with a bar at the current step whose height is the attained gain, split into the part still held and the part lost."></svg>
+        <p class="sub-chart-cap kv2">
+            <span>final pass@1</span><span><b style="color:var(--ordered)">23.2</b> vs <b style="color:var(--shuffled)">26.0</b></span>
+            <span>final pass@64</span><span><b style="color:var(--ordered)">51.9</b> vs <b style="color:var(--shuffled)">59.4</b></span>
+          </p>
+      </div>
+      <div class="cell">
+        <h4><span class="cell-tag">Prompt-level oscillations</span></h4>
+        <svg class="chart" data-tv viewBox="0 0 330 226" role="img" aria-label="Density of per-prompt total variation for Ordered and Shuffled SFT, with a movable cutoff that reports the share of the density above it."></svg>
+        <input id="tvsft-x" type="range" min="0" max="350" value="100" step="1" aria-label="Total-variation cutoff" style="display:block;width:100%;max-width:100%;margin:2px 0 7px">
+        <p class="sub-chart-cap">share with \(V(q)>\)<span data-tv="cut" class="tt">1.00</span>:
+          <b style="color:var(--ordered)" data-tv="std">0%</b> vs
+          <b style="color:var(--shuffled)" data-tv="rep">0%</b></p>
+      </div>
+      <div class="cell">
+        <h4><span class="cell-tag">Monotonic improvement</span></h4>
+        <svg class="chart" data-mono viewBox="0 0 330 226" role="img" aria-label="Share of evaluation prompts improving monotonically under Ordered and Shuffled SFT."></svg>
+        <p class="sub-chart-cap">at least one detected improvement and no detected decline</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="section" style="border-top:0">
+    <p>Let \(\mathcal B_\tau\) denote the batch presented at step \(\tau\) of the Ordered SFT run. At checkpoint \(t\), the <em>old</em> rollouts are all batches seen previously, \(\bigcup_{\tau&lt;t}\mathcal B_\tau\), and the <em>new</em> rollouts are the current batch \(\mathcal B_t\). The two arrangements achieve similar loss on the current batch, indicating comparable fit to the new data. On the old data, Shuffled SFT keeps achieving lower loss but Ordered SFT's loss flattens and creeps up: it loses fit to the solutions it has already trained on.</p>
+  </section>
+</div>
+
+<div class="wide">
+  <div class="panel" id="p-oldnew">
+    <div class="panel-head">
+      <div>
+        <p class="panel-title">Loss on old and new rollouts</p>
+        <p class="panel-sub">Llama3.2-3B-Instruct on <span class="tt">Coding</span>, evaluated before the step-\(t\) update. <span class="fig-src">(Paper, Figure 3)</span></p>
+      </div>
+      <div class="legend">
+        <span><i class="key" style="background:var(--ordered)"></i>Ordered SFT</span>
+        <span><i class="key" style="background:var(--shuffled)"></i>Shuffled SFT</span>
+      </div>
+    </div>
+    <div class="grid2" data-oldnew></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="section" style="border-top:0">
+    <h3>Mitigating endogenous forgetting in Ordered SFT with replay</h3>
+    <p>While Shuffled SFT reduces forgetting, its random ordering requires access to rollouts from future steps and is therefore infeasible in a real, online training scenario. Instead, experience replay, a common method in continual learning and RL used to remedy catastrophic forgetting, offers a natural way to retain access to earlier successes by mixing historical rollouts with current ones.</p>
+  </section>
+</div>
+
+<div class="wide">
+  <div class="panel" id="p-reporders" style="position:relative">
+    <div class="panel-head" style="position:absolute;right:12px;bottom:10px;margin:0;z-index:1">
+      <div class="ctrls"><button class="ctl icon" data-act="replay" aria-label="Play animation"></button></div>
+    </div>
+    <svg class="chart" data-reporders viewBox="0 0 640 150" role="img" aria-label="Two rows of tiles. The first is the Ordered SFT stream, shaded light to dark by the RL step each trajectory came from. The second interleaves every current trajectory with a stored one drawn from an earlier step, so light tiles keep appearing throughout."></svg>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="section" style="border-top:0">
+    <p><strong>Replay reduces forgetting and improves solution coverage.</strong> Replay consistently reduces \(\mathcal F^{\mathrm{unrec}}\) across all six settings, similar to the benefits of Shuffled SFT <span class="fig-src">(Paper, Table 2)</span>. Revisiting these examples reinforces previously learned solutions and provides a learning signal to prevent capabilities from being forgotten.</p>
+    <div class="callout">
+      <span class="k">Takeaway</span>
+      <p>The policy-induced non-stationary data distribution can induce endogenous forgetting. It increases unrecovered loss and learning&ndash;forgetting oscillations, weakens retention of earlier successful rollouts, and hurts downstream performance. Importantly, these effects persist even without RL optimization, suggesting that the endogenous curriculum alone can drive forgetting.</p>
+    </div>
+  </section>
+
+  <section class="section" id="replay">
+    <h2>Mitigating endogenous forgetting in on-policy training</h2>
+    <h3>Methodology: successful-trajectory replay</h3>
+    <p>We store verified successful trajectories in a buffer \(\mathcal{M}_t\) and, motivated by self-imitation learning, add a token-normalized log-likelihood term to the on-policy objective:</p>
+    \[\mathcal J^{\mathrm{RR}}_t(\theta)=\mathcal J_t(\theta)+\lambda\,\mathbb E_{(q,o^+)\sim\nu_t}\!\left[\frac{1}{|o^+|}\sum_{\ell=1}^{|o^+|}\log\pi_\theta\!\left(o^+_\ell\mid q,o^+_{<\ell}\right)\right]\]
+    <p>The first term learns from current on-policy trajectories; the second maintains the likelihood of previously discovered correct ones. Importantly this is a supervised maximum-likelihood update rather than an off-policy policy-gradient update, avoiding high-variance, importance-weighted gradients on stale trajectories.</p>
+  </section>
+
+  <section class="section" data-sub id="results">
+    <h2>Replay in RL reduces forgetting</h2>
+    <h3>Replay reduces unrecovered loss during RL training</h3>
+    <p>Below we visualize one representative setting, Qwen2.5-3B on <span class="tt">Math</span>. The dashed line is the best mean pass@1 attained so far, so its height over the baseline is the attained gain: green is the part still held, red the part given back and not recovered. Unrecovered loss continues to accumulate under standard RL, while replay sharply reduces forgetting and leaves a shorter right tail in \(V(q)\). <span class="fig-src">(Paper, Figure 5 and Table 2)</span></p>
+  </section>
+</div>
+
+<div class="wide">
+  <div class="panel" id="p-rl">
+    <div class="panel-head">
+      <div>
+        <p class="panel-title">Replay reduces unrecovered loss and improves final performance</p>
+      </div>
+      <div class="ctrls">
+        <button class="ctl icon" data-act="play" aria-label="Play animation"></button>
+        <input id="rl-t" type="range" min="0" max="1000" value="1000" step="1" aria-label="Training step">
+        <span class="ctl-read">step <span data-rl="step">0</span></span>
+        <span class="legend">
+          <span><i class="key" style="background:var(--standard)"></i>Standard RL</span>
+          <span><i class="key" style="background:var(--replay)"></i>Replay</span>
+        </span>
+      </div>
+    </div>
+    <div class="grid3 split">
+      <div data-rl="grid" style="display:contents"></div>
+      <div class="cell" id="p-tv">
+        <h4><span class="cell-tag">Prompt-level oscillations</span></h4>
+        <svg class="chart" data-tv viewBox="0 0 330 226" role="img" aria-label="Density of per-prompt total variation for standard RL and replay, with a movable cutoff that reports the share of prompts above it."></svg>
+        <input id="tv-x" type="range" min="0" max="350" value="100" step="1" aria-label="Total-variation cutoff" style="display:block;width:100%;max-width:100%;margin:2px 0 7px">
+        <p class="sub-chart-cap">share with \(V(q)>\)<span data-tv="cut" class="tt">1.00</span>:
+          <b style="color:var(--standard)" data-tv="std">0%</b> vs
+          <b style="color:var(--replay)" data-tv="rep">0%</b></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="section" style="border-top:0;padding-top:0">
+    <h3>Replay reduces prompt-level oscillations and increases the fraction of monotonically improving prompts</h3>
+    <p>Standard RL has a substantially longer right tail in per-prompt total variation \(V(q)\), indicating larger cumulative oscillations in prompt-level success probabilities. Replay reduces this tail and increases the fraction of prompts with monotonic improvement in all settings. At the paper's own threshold, \(V(q)>1\), standard RL leaves roughly twice to four times as many prompts in that regime as replay does. The same dynamics are visible on individual prompts.</p>
+  </section>
+</div>
+
+<div class="wide">
+  <div class="panel" id="p-qual">
+    <div class="panel-head">
+      <div>
+        <p class="panel-title">Qualitative examples of prompt-level learning and forgetting</p>
+        <p class="panel-sub">Each panel tracks estimated pass@1 for <em>one test prompt</em> over training steps \(t\) under standard RL and RL with replay. <span class="fig-src">(Paper, Figure 19)</span></p>
+      </div>
+      <div class="legend">
+        <span><i class="key" style="background:var(--standard)"></i>Standard RL</span>
+        <span><i class="key" style="background:var(--replay)"></i>Replay</span>
+      </div>
+    </div>
+    <div class="grid3" data-qual></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="section" style="border-top:0">
+    <div class="callout">
+      <span class="k">Takeaway</span>
+      <p>Replay mitigates endogenous forgetting during RL training, reducing unrecovered loss and prompt-level learning&ndash;forgetting oscillations.</p>
+    </div>
+  </section>
+
+  <section class="section" data-sub id="sustained">
+    <h2>Replay helps sustain learning</h2>
+    <p>Under standard RL, pass@1 improves while pass@128 substantially declines, with unrecovered forgetting accumulating throughout training. Replay reduces \(\mathcal F^{\mathrm{unrec}}(t)\), preserving more solution coverage and yielding better final pass@1.</p>
+  </section>
+</div>
+
+<div class="wide">
+  <div class="panel" id="p-passk">
+    <div class="panel-head">
+      <div>
+        <p class="panel-title">Replay improves performance and preserves coverage during prolonged training</p>
+        <p class="panel-sub">Test pass@1 and pass@128, played through training. Qwen2.5-3B &middot; <span class="tt">Math</span>; the other settings are in the paper. <span class="fig-src">(Paper, Figure 5)</span></p>
+      </div>
+      <div class="ctrls">
+        <button class="ctl icon" data-act="play" aria-label="Play animation"></button>
+        <input id="passk-t" type="range" min="0" max="1000" value="1000" step="1" aria-label="Training step">
+        <span class="ctl-read">step <span data-passk="step">0</span></span>
+        <span class="legend">
+          <span><i class="key" style="background:var(--standard)"></i>Standard RL</span>
+          <span><i class="key" style="background:var(--replay)"></i>Replay</span>
+        </span>
+      </div>
+    </div>
+    <div class="grid2" data-passk="grid"></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="section" style="border-top:0;padding-top:0">
+    <p>Although attained gains continue to accumulate, pass@1 under standard RL begins to plateau early as growing unrecovered loss increasingly offsets these gains. Replay substantially suppresses this accumulation of forgetting, allowing pass@1 to continue improving while preserving higher solution coverage.</p>
+    <h3>Case study: forgetting can eliminate the learning signal</h3>
+    <p>On <span class="tt">Cryptarithm</span>, standard RL largely stops improving within 150 steps. As the model forgets previously solved prompts, it stops sampling correct responses for them, leaving no group-relative learning signal, and the fraction of training prompts with non-zero group-relative advantages drops rapidly to zero &mdash; at which point there is nothing left to learn from. Replay recovers previously forgotten prompts and maintains a higher fraction.</p>
+  </section>
+</div>
+
+<div class="wide">
+  <div class="panel" id="p-crypt" data-static>
+    <div class="panel-head">
+      <div>
+        <p class="panel-title">Replay sustains learning on <span class="tt">Cryptarithm</span> as standard RL stagnates</p>
+      </div>
+      <div class="ctrls">
+        <span class="legend">
+          <span><i class="key" style="background:var(--standard)"></i>Standard RL</span>
+          <span><i class="key" style="background:var(--replay)"></i>Replay</span>
+        </span>
+      </div>
+    </div>
+    <div class="grid4" data-crypt="grid"></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="section" style="border-top:0">
+    <div class="callout">
+      <span class="k">Takeaway</span>
+      <p>Replay sustains learning after standard RL plateaus. By limiting forgetting and recovering solutions that the current policy no longer samples, it preserves the training signal needed for further improvement.</p>
+    </div>
+  </section>
+
+  <section class="section" data-sub id="efficiency">
+    <h2>Efficiency benefits of replay</h2>
+    <h3>Replay enables faster learning with larger learning rates</h3>
+    <p>Larger updates may amplify the learning&ndash;forgetting oscillations, making previously learned solutions too unlikely to sample within the finite sampling budget.</p>
+  </section>
+</div>
+
+<div class="wide">
+  <div class="panel" id="p-lr">
+    <div class="panel-head">
+      <div>
+        <p class="panel-title">Replay supports larger learning rates and faster learning on <span class="tt">Math</span></p>
+        <p class="panel-sub" data-lr="note">Standard RL collapses at large learning rates of \(3\times10^{-6}\) and \(6\times10^{-6}\); KL regularization does not consistently prevent collapse, whereas replay maintains stable training.</p>
+      </div>
+      <div class="ctrls">
+        <button class="ctl" data-lr="view" data-view="sweep" aria-pressed="true"
+          data-note="Standard RL collapses at large learning rates of 3e-6 and 6e-6; KL regularization does not consistently prevent collapse, whereas replay maintains stable training.">1 &middot; Collapse and frontier</button>
+        <button class="ctl" data-lr="view" data-view="trade" aria-pressed="false"
+          data-note="The paper's attained-gain and unrecovered-loss curves plotted against each other. Each path is one run; it moves up as the model learns and right as it forgets. Standard RL attains the largest gains but also forgets substantially; replay keeps forgetting low while continuing to learn.">2 &middot; Gain vs forgetting</button>
+        <button class="ctl icon" data-act="play" aria-label="Play animation"></button>
+        <input id="lr-t" type="range" min="0" max="1000" value="1000" step="1" aria-label="Training step">
+        <span class="ctl-read">step <span data-lr="step">0</span></span>
+      </div>
+    </div>
+    <svg class="chart" data-lr viewBox="0 0 640 276" role="img" aria-label="Learning-rate sweep on Math: standard RL collapsing at large learning rates, the best-pass@1 frontier with each run behind it, and attained gain plotted against unrecovered loss."></svg>
+    <div class="legend" style="margin-top:12px">
+      <span><i class="key" style="background:var(--standard)"></i>Standard</span>
+      <span><i class="key" style="background:var(--replay)"></i>Replay</span>
+      <span><i class="key" style="background:var(--kl)"></i>Standard + KL 0.01</span>
+      <span class="fig-src">line style = learning rate &middot; <span class="tt">(Paper, Figure 8)</span></span>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="section" style="border-top:0">
+    <div class="callout">
+      <span class="k">Takeaway</span>
+      <p>Larger updates in RL training might amplify the learning and forgetting oscillations. By suppressing these oscillations, replay can support stable training with larger learning rates.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Discussion on alternative mitigations</h2>
+    <p>We also test two natural alternatives: reference-policy KL regularization, and historical reward baselines in the spirit of DDPO. Both improve on standard RL, but neither explicitly protects previously successful rollouts, and both end with substantially greater unrecovered loss and lower pass@64 than replay despite comparable or higher attained gain. <span class="fig-src">(Paper, Section 4.5)</span></p>
+  </section>
+
+  <section class="section">
+    <h2>Conclusion</h2>
+    <p>By decomposing changes in performance into attained gain and unrecovered loss, we show that forgetting can offset gains from learning and reduce solution coverage. Training on successful RL trajectories in their original temporal order leads to more forgetting than training on the same trajectories shuffled, suggesting the non-stationarity of the endogenous curriculum contributes to this forgetting. Across multiple models and reasoning tasks, successful-trajectory replay reduces unrecovered loss and learning&ndash;forgetting oscillations, achieves comparable or higher final pass@1, and preserves greater solution coverage than standard RL.</p>
+    <p>Successful-trajectory replay is a simple first step, and these findings open several directions for future work: a qualitative understanding of which prompts are most prone to forgetting; more sophisticated replay sampling that targets the prompts most vulnerable to it; other continual-RL methods adapted to post-training as complementary interventions; and validation at larger model scales.</p>
+  </section>
+
+  <section class="section" id="bibtex">
+    <h2>Citation</h2>
+<pre class="bib" id="bibtext">@misc{shen2026endogenousforgettingrlposttraining,
+  title         = {Endogenous Forgetting in RL Post-Training},
+  author        = {Jingyan Shen and Stephanie Milani and
+                   Akshay Krishnamurthy and Jordan T. Ash},
+  year          = {2026},
+  eprint        = {2611.35529},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2611.35529},
+}</pre>
+    <div class="copy-row"><button class="ctl" id="copybib">Copy</button></div>
+  </section>
+</div>
+
+</main>
+
+<footer>
+  <p><strong>Endogenous Forgetting in RL Post-Training</strong></p>
+  <p>Jingyan Shen &middot; Stephanie Milani &middot; Akshay Krishnamurthy &middot; Jordan T. Ash</p>
+  <p>New York University &middot; Microsoft Research NYC</p>
+</footer>
+
+<script type="application/json" id="lrdata">{"collapse":{"xticks":[0.0,1000.0,2000.0,3000.0],"yticks":[6.0,12.0,18.0,24.0],"lines":[{"m":"standard","lr":"3e-6","pts":[[0.0,15.3238],[200.0,20.9312],[400.0,20.6293],[600.0,18.6518],[800.0,15.0451],[1000.0,10.5875],[1200.0,10.2268],[1400.0,12.2833],[1600.0,15.3537],[1800.0,16.4602],[2000.0,11.8354]]},{"m":"standard","lr":"6e-6","pts":[[0.0,15.3238],[200.0,6.8225],[400.0,10.3056],[600.0,9.9933],[800.0,12.2142],[1000.0,7.6983],[1200.0,8.9713],[1400.0,9.5471]]},{"m":"replay","lr":"3e-6","pts":[[0.0,15.3238],[200.0,19.8953],[400.0,20.3453],[600.0,20.6404],[800.0,21.1117],[1000.0,21.3638],[1200.0,21.7135],[1400.0,22.1237],[1600.0,22.4849],[1800.0,22.7755],[2000.0,23.0888],[2200.0,23.538],[2400.0,23.8258],[2600.0,24.1633],[2800.0,24.4174],[3000.0,24.5544]]},{"m":"replay","lr":"6e-6","pts":[[0.0,15.3238],[200.0,18.825],[400.0,19.0975],[600.0,19.3242],[800.0,19.8096],[1000.0,20.1463],[1200.0,20.6175],[1400.0,21.0621],[1600.0,21.7567],[1800.0,22.2596],[2000.0,22.59],[2200.0,22.5837],[2400.0,22.675],[2600.0,22.7592],[2800.0,23.2396],[3000.0,23.355]]},{"m":"kl","lr":"3e-6","pts":[[0.0,15.3238],[200.0,18.1213],[400.0,19.0125],[600.0,19.3338],[800.0,20.4521],[1000.0,20.6962],[1200.0,20.7967],[1400.0,20.2683],[1600.0,19.9113],[1800.0,19.4717],[2000.0,19.1629],[2200.0,18.9804],[2400.0,19.2054],[2600.0,19.3875],[2800.0,19.6963],[3000.0,19.4629]]},{"m":"kl","lr":"6e-6","pts":[[0.0,15.3238],[200.0,18.3313],[400.0,14.8781],[600.0,12.2433],[800.0,10.6329],[1000.0,11.7221],[1200.0,13.6671],[1400.0,13.7254],[1600.0,13.69],[1800.0,13.475],[2000.0,12.9329],[2200.0,12.0863],[2400.0,11.19],[2600.0,11.4179],[2800.0,10.6388],[3000.0,11.0967]]}]},"frontier":{"xticks":[0.0,1000.0,2000.0,3000.0],"yticks":[15.0,18.0,21.0,24.0],"lines":[{"m":"standard","pts":[[-0.0,15.3238],[200.0,15.3238],[200.0,20.0637],[201.0,20.0637],[400.0,20.0637],[400.0,20.5112],[401.0,20.5112],[600.0,20.5112],[600.0,21.0967],[601.0,21.0967],[800.0,21.0967],[800.0,21.8754],[801.0,21.8754],[1200.0,21.8754],[1200.0,22.3892],[1201.0,22.3892],[1400.0,22.3892],[1400.0,22.4771],[1401.0,22.4771],[2400.0,22.4771],[2400.0,22.5039],[2401.0,22.5039],[3000.0,22.5039],[3000.0,22.8359],[3000.0,22.8359]]},{"m":"replay","pts":[[-0.0,15.3238],[200.0,15.3238],[200.0,19.8953],[201.0,19.8953],[400.0,19.8953],[400.0,20.3453],[401.0,20.3453],[600.0,20.3453],[601.0,20.6404],[601.0,20.6404],[800.0,20.6404],[800.0,21.1117],[801.0,21.1117],[1000.0,21.1117],[1000.0,21.3638],[1001.0,21.3638],[1200.0,21.3638],[1200.0,21.7135],[1201.0,21.7135],[1400.0,21.7135],[1400.0,22.1237],[1401.0,22.1237],[1600.0,22.1237],[1600.0,22.4849],[1601.0,22.4849],[1800.0,22.4849],[1800.0,22.7755],[1801.0,22.7755],[2000.0,22.7755],[2000.0,23.0888],[2001.0,23.0888],[2200.0,23.0888],[2200.0,23.538],[2201.0,23.538],[2400.0,23.538],[2400.0,23.8258],[2401.0,23.8258],[2600.0,23.8258],[2600.0,24.1633],[2601.0,24.1633],[2800.0,24.1633],[2800.0,24.4174],[2801.0,24.4174],[3000.0,24.4174],[3000.0,24.5544],[3000.0,24.5544]]},{"m":"kl","pts":[[-0.0,15.3238],[50.0,15.3238],[50.0,16.9563],[51.0,16.9563],[200.0,16.9563],[200.0,18.1212],[201.0,18.1212],[400.0,18.1212],[400.0,19.0125],[401.0,19.0125],[600.0,19.0125],[601.0,19.3337],[601.0,19.3337],[800.0,19.3337],[800.0,20.4521],[801.0,20.4521],[1000.0,20.4521],[1001.0,20.6962],[1001.0,20.6962],[1200.0,20.6962],[1200.0,20.7967],[1201.0,20.7967],[3000.0,20.7967],[3000.0,20.7967]]}]},"trade":[{"m":"kl","lr":"6e-7","pts":[[0.0,-0.0,0.0],[-0.011,2.469,200.0],[0.013,2.756,400.0],[0.065,3.227,600.0],[0.067,3.635,800.0],[0.245,3.954,1000.0],[0.371,4.292,1200.0],[0.452,4.51,1400.0],[0.43,4.853,1600.0],[0.507,5.062,1800.0],[0.889,5.437,2000.0]]},{"m":"kl","lr":"1e-6","pts":[[0.0,-0.0,0.0],[-0.026,2.312,50.0],[0.014,2.846,250.0],[0.077,3.809,450.0],[0.228,4.439,650.0],[0.499,4.889,850.0],[0.763,5.354,1100.0],[1.087,5.577,1300.0],[1.44,6.157,1500.0],[2.011,6.473,1700.0],[2.196,6.8,1900.0],[2.325,7.395,2000.0]]},{"m":"kl","lr":"3e-6","pts":[[0.0,-0.0,0.0],[0.623,4.312,200.0],[0.912,4.922,400.0],[1.217,6.346,600.0],[1.873,7.246,800.0],[2.544,8.017,1000.0],[3.56,8.505,1200.0],[4.419,9.006,1400.0],[5.14,9.288,1600.0],[5.745,9.584,1800.0],[6.098,9.755,2000.0],[6.178,10.059,2200.0],[6.125,10.189,2400.0],[6.144,10.516,2600.0],[6.334,10.738,2800.0],[7.829,11.439,3000.0]]},{"m":"kl","lr":"6e-6","pts":[[0.0,-0.0,0.0],[2.923,2.477,200.0],[5.797,2.717,400.0],[7.601,2.91,600.0],[7.196,3.595,800.0],[6.182,4.525,1000.0],[6.664,5.065,1200.0],[7.247,5.613,1400.0],[7.883,6.034,1600.0],[8.698,6.307,1800.0],[9.719,6.482,2000.0],[10.702,6.569,2200.0],[10.529,6.623,2400.0],[11.344,6.659,2600.0],[10.896,6.793,2800.0],[11.689,7.214,3000.0]]},{"m":"replay","lr":"1e-6","pts":[[0.0,-0.0,0.0],[0.321,4.7,200.0],[0.371,5.482,600.0],[0.59,6.957,1000.0],[0.786,7.907,1400.0],[1.083,8.704,1800.0],[1.358,9.448,2200.0],[1.53,9.822,2600.0],[2.009,10.955,3000.0]]},{"m":"replay","lr":"6e-6","pts":[[0.0,-0.0,0.0],[1.332,5.106,200.0],[1.618,5.619,400.0],[1.79,6.276,600.0],[2.148,6.97,800.0],[2.243,7.537,1000.0],[2.393,8.131,1200.0],[2.271,8.704,1400.0],[2.232,9.168,1600.0],[2.328,9.594,1800.0],[2.688,9.948,2000.0],[3.031,10.383,2200.0],[3.345,10.781,2400.0],[3.258,11.174,2600.0],[3.471,11.52,2800.0],[4.153,12.149,3000.0]]},{"m":"standard","lr":"1e-6","pts":[[0.0,-0.0,0.0],[0.699,5.887,200.0],[1.097,6.87,400.0],[1.799,8.351,600.0],[2.704,9.77,800.0],[3.621,10.774,1200.0],[4.583,11.693,1400.0],[5.656,12.658,1800.0],[6.38,13.376,2200.0],[6.923,13.945,2600.0],[7.836,15.234,3000.0]]},{"m":"standard","lr":"6e-6","pts":[[0.0,-0.0,0.0],[7.113,2.095,200.0],[8.307,2.977,400.0],[8.021,4.911,600.0],[12.541,4.916,800.0],[11.77,5.417,1000.0],[14.375,5.766,1200.0],[9.857,9.745,1400.0]]}],"gain":{"xticks":[0.0,1000.0,2000.0,3000.0],"yticks":[0.0,4.0,8.0,12.0,16.0],"lines":[{"m":"standard","lr":"1e-6","pts":[[0.0,-0.0],[200.0,5.8867],[400.0,6.8697],[600.0,8.3507],[800.0,9.7698],[1200.0,10.7739],[1400.0,11.693],[1800.0,12.658],[2200.0,13.3756],[2600.0,13.9446],[3000.0,15.2338]]},{"m":"standard","lr":"6e-6","pts":[[0.0,-0.0],[200.0,2.0949],[400.0,2.9767],[600.0,4.9111],[800.0,4.9157],[1000.0,5.417],[1200.0,5.7656],[1400.0,9.7455]]},{"m":"replay","lr":"1e-6","pts":[[0.0,-0.0],[200.0,4.7005],[600.0,5.4821],[1000.0,6.9575],[1400.0,7.9065],[1800.0,8.704],[2200.0,9.448],[2600.0,9.8217],[3000.0,10.9553]]},{"m":"replay","lr":"6e-6","pts":[[0.0,-0.0],[200.0,5.1059],[400.0,5.6186],[600.0,6.2759],[800.0,6.9701],[1000.0,7.5371],[1200.0,8.1311],[1400.0,8.7037],[1600.0,9.168],[1800.0,9.594],[2000.0,9.948],[2200.0,10.3825],[2400.0,10.7809],[2600.0,11.1739],[2800.0,11.5196],[3000.0,12.1488]]},{"m":"kl","lr":"6e-7","pts":[[0.0,-0.0],[200.0,2.4694],[400.0,2.7557],[600.0,3.2268],[800.0,3.635],[1000.0,3.9544],[1200.0,4.2918],[1400.0,4.5101],[1600.0,4.853],[1800.0,5.0618],[2000.0,5.4368]]},{"m":"kl","lr":"1e-6","pts":[[0.0,-0.0],[50.0,2.3117],[250.0,2.8464],[450.0,3.8086],[650.0,4.4391],[850.0,4.8892],[1100.0,5.3544],[1300.0,5.5774],[1500.0,6.1575],[1700.0,6.4726],[1900.0,6.8],[2000.0,7.3951]]},{"m":"kl","lr":"3e-6","pts":[[0.0,-0.0],[200.0,4.3118],[400.0,4.9217],[600.0,6.3455],[800.0,7.2456],[1000.0,8.0167],[1200.0,8.505],[1400.0,9.0062],[1600.0,9.2878],[1800.0,9.5843],[2000.0,9.7546],[2200.0,10.0591],[2400.0,10.1889],[2600.0,10.5163],[2800.0,10.738],[3000.0,11.4393]]},{"m":"kl","lr":"6e-6","pts":[[0.0,-0.0],[200.0,2.4773],[400.0,2.7169],[600.0,2.9097],[800.0,3.5947],[1000.0,4.525],[1200.0,5.0654],[1400.0,5.6132],[1600.0,6.0342],[1800.0,6.3068],[2000.0,6.4818],[2200.0,6.5687],[2400.0,6.6234],[2600.0,6.6586],[2800.0,6.7928],[3000.0,7.214]]}]},"loss":{"xticks":[0.0,1000.0,2000.0,3000.0],"yticks":[0.0,4.0,8.0,12.0],"lines":[{"m":"standard","lr":"1e-6","pts":[[0.0,0.0],[200.0,0.6992],[400.0,1.0968],[600.0,1.799],[800.0,2.7044],[1200.0,3.6206],[1400.0,4.5834],[1800.0,5.6563],[2200.0,6.3797],[2600.0,6.9234],[3000.0,7.8363]]},{"m":"standard","lr":"6e-6","pts":[[0.0,0.0],[200.0,7.113],[400.0,8.3072],[600.0,8.0207],[800.0,12.5411],[1000.0,11.7696],[1200.0,14.375],[1400.0,9.8567]]},{"m":"replay","lr":"1e-6","pts":[[0.0,0.0],[200.0,0.3205],[600.0,0.3708],[1000.0,0.5904],[1400.0,0.7857],[1800.0,1.0828],[2200.0,1.358],[2600.0,1.5298],[3000.0,2.0091]]},{"m":"replay","lr":"6e-6","pts":[[0.0,0.0],[200.0,1.3321],[400.0,1.6182],[600.0,1.7901],[800.0,2.1476],[1000.0,2.2434],[1200.0,2.3927],[1400.0,2.2708],[1600.0,2.2322],[1800.0,2.3277],[2000.0,2.688],[2200.0,3.0313],[2400.0,3.3455],[2600.0,3.2581],[2800.0,3.4709],[3000.0,4.1526]]},{"m":"kl","lr":"6e-7","pts":[[0.0,0.0],[200.0,-0.0106],[400.0,0.0128],[600.0,0.0647],[800.0,0.0667],[1000.0,0.2453],[1200.0,0.3714],[1400.0,0.4522],[1600.0,0.4297],[1800.0,0.5075],[2000.0,0.8893]]},{"m":"kl","lr":"1e-6","pts":[[0.0,0.0],[50.0,-0.0258],[250.0,0.0143],[450.0,0.0774],[650.0,0.2279],[850.0,0.4992],[1100.0,0.7627],[1300.0,1.0875],[1500.0,1.4405],[1700.0,2.0106],[1900.0,2.1957],[2000.0,2.3252]]},{"m":"kl","lr":"3e-6","pts":[[0.0,0.0],[200.0,0.6231],[400.0,0.9117],[600.0,1.2172],[800.0,1.8731],[1000.0,2.5438],[1200.0,3.5604],[1400.0,4.4187],[1600.0,5.1399],[1800.0,5.7452],[2000.0,6.098],[2200.0,6.1775],[2400.0,6.1251],[2600.0,6.1438],[2800.0,6.3343],[3000.0,7.8293]]},{"m":"kl","lr":"6e-6","pts":[[0.0,0.0],[200.0,2.9229],[400.0,5.7973],[600.0,7.6006],[800.0,7.1964],[1000.0,6.1817],[1200.0,6.6638],[1400.0,7.247],[1600.0,7.883],[1800.0,8.6976],[2000.0,9.7194],[2200.0,10.7024],[2400.0,10.5293],[2600.0,11.3436],[2800.0,10.8959],[3000.0,11.689]]}]},"fruns":[{"m":"standard","lr":"6e-7","pts":[[-0.0,15.3238],[200.0,18.9742],[400.0,19.6574],[600.0,20.2388],[800.0,21.1437],[1000.0,21.5065],[1200.0,21.5867],[1400.0,21.5864],[1600.0,21.7859],[1800.0,21.9711],[2000.0,22.2854],[2200.0,22.4614],[2400.0,22.5039],[2600.0,22.3023],[2800.0,22.3833],[3000.0,22.8359]]},{"m":"standard","lr":"1e-6","pts":[[-0.0,15.3238],[200.0,20.0637],[400.0,20.5112],[600.0,21.0967],[800.0,21.8754],[1200.0,22.3892],[1400.0,22.4771],[1800.0,22.4333],[2200.0,22.3254],[2600.0,22.3196],[3000.0,22.4704]]},{"m":"replay","lr":"6e-7","pts":[[-0.0,15.3238],[200.0,17.607],[400.0,18.041],[600.0,18.3781],[800.0,19.1596],[1000.0,19.7609],[1200.0,20.3469],[1400.0,20.7021],[1600.0,21.0901],[1800.0,21.3427],[2000.0,21.656],[2200.0,21.9114],[2400.0,22.1997],[2600.0,22.4255],[2800.0,22.6445],[3000.0,22.8825]]},{"m":"replay","lr":"1e-6","pts":[[-0.0,15.3238],[200.0,18.6587],[600.0,19.7037],[1000.0,20.435],[1400.0,21.6908],[1800.0,22.4446],[2200.0,22.945],[2600.0,23.4137],[3000.0,23.8337]]},{"m":"replay","lr":"3e-6","pts":[[-0.0,15.3238],[200.0,19.8953],[400.0,20.3453],[600.0,20.6404],[800.0,21.1117],[1000.0,21.3638],[1200.0,21.7135],[1400.0,22.1237],[1600.0,22.4849],[1800.0,22.7755],[2000.0,23.0888],[2200.0,23.538],[2400.0,23.8258],[2600.0,24.1633],[2800.0,24.4174],[3000.0,24.5544]]},{"m":"replay","lr":"6e-6","pts":[[-0.0,15.3238],[200.0,18.825],[400.0,19.0975],[600.0,19.3242],[800.0,19.8096],[1000.0,20.1462],[1200.0,20.6175],[1400.0,21.0621],[1600.0,21.7567],[1800.0,22.2596],[2000.0,22.59],[2200.0,22.5837],[2400.0,22.675],[2600.0,22.7592],[2800.0,23.2396],[3000.0,23.355]]},{"m":"kl","lr":"6e-7","pts":[[-0.0,15.3238],[200.0,17.5938],[400.0,17.8038],[600.0,18.0667],[800.0,18.4858],[1000.0,18.8921],[1200.0,19.0329],[1400.0,19.2442],[1600.0,19.3817],[1800.0,19.7471],[2000.0,19.8758]]},{"m":"kl","lr":"1e-6","pts":[[-0.0,15.3238],[50.0,16.9563],[250.0,17.6613],[450.0,18.1558],[650.0,19.055],[850.0,19.535],[1100.0,19.7137],[1300.0,19.9154],[1500.0,19.8137],[1700.0,20.0408],[1900.0,19.7858],[2000.0,20.0833]]},{"m":"kl","lr":"3e-6","pts":[[-0.0,15.3238],[200.0,18.1212],[400.0,19.0125],[600.0,19.3337],[800.0,20.4521],[1000.0,20.6962],[1200.0,20.7967],[1400.0,20.2683],[1600.0,19.9112],[1800.0,19.4717],[2000.0,19.1629],[2200.0,18.9804],[2400.0,19.2054],[2600.0,19.3875],[2800.0,19.6962],[3000.0,19.4629]]}]}</script>
+<script type="application/json" id="tvdata">[{"model":"Qwen3-1.7B-Base","xticks":[0.0,1.0,2.0,3.0,4.0],"yticks":[0.0,0.5,1.0],"series":{"standard":[[-0.0,0.32545],[0.0562,0.39283],[0.1235,0.4804],[0.2695,0.67341],[0.3145,0.72547],[0.3482,0.75969],[0.3819,0.78872],[0.4043,0.80476],[0.4268,0.81792],[0.4492,0.82801],[0.4717,0.8349],[0.4942,0.83851],[0.5166,0.8388],[0.5391,0.83578],[0.5616,0.82952],[0.584,0.82013],[0.6065,0.80777],[0.6289,0.79264],[0.6626,0.76525],[0.6963,0.73306],[0.7413,0.6844],[0.7974,0.61784],[0.921,0.46947],[0.9771,0.40858],[1.022,0.36472],[1.067,0.32563],[1.1119,0.29137],[1.1568,0.26175],[1.2017,0.23645],[1.2467,0.21504],[1.2916,0.19704],[1.3365,0.18198],[1.3927,0.16656],[1.4488,0.15415],[1.5162,0.14219],[1.6061,0.12956],[1.7184,0.11679],[1.8756,0.10182],[2.0553,0.08744],[2.2125,0.07733],[2.3473,0.0712],[2.4933,0.06741],[3.01,0.05738],[3.2234,0.04804],[3.5041,0.03622],[3.8186,0.02617],[4.4812,0.00916],[4.4812,0.00916]],"replay":[[-0.0,0.21989],[0.0225,0.23681],[0.0449,0.24861],[0.0674,0.25587],[0.1011,0.26173],[0.1235,0.26571],[0.146,0.27301],[0.1572,0.27882],[0.1685,0.28653],[0.1797,0.29647],[0.1909,0.30894],[0.2022,0.32419],[0.2246,0.36385],[0.2471,0.41658],[0.2695,0.48253],[0.292,0.56086],[0.3257,0.69705],[0.4156,1.08301],[0.438,1.16192],[0.4605,1.22709],[0.4829,1.27712],[0.4942,1.29639],[0.5054,1.31192],[0.5166,1.32389],[0.5279,1.33249],[0.5391,1.33794],[0.5503,1.34048],[0.5616,1.34034],[0.5728,1.33775],[0.584,1.3329],[0.5953,1.32595],[0.6177,1.30629],[0.6402,1.2795],[0.6626,1.24606],[0.6851,1.2064],[0.7188,1.13678],[0.7637,1.03158],[0.8199,0.89936],[0.8536,0.82895],[0.8873,0.76831],[0.921,0.71667],[0.9659,0.65668],[1.0445,0.55475],[1.1007,0.47567],[1.2579,0.24759],[1.2916,0.20943],[1.314,0.18867],[1.3365,0.17172],[1.359,0.1582],[1.3927,0.14261],[1.4937,0.10196],[1.6173,0.04508],[1.651,0.03386],[1.6847,0.0255],[1.7184,0.01981],[1.7633,0.0154],[1.8644,0.01024],[2.0441,0.00115],[2.1564,7e-05],[2.9426,0.0],[4.4812,0.0],[4.4812,0.0]]}},{"model":"Qwen2.5-3B","xticks":[0.0,1.0,2.0,3.0],"yticks":[0.0,1.0],"series":{"standard":[[-0.0,0.51538],[0.0934,0.72606],[0.1307,0.80147],[0.1587,0.85121],[0.1867,0.89359],[0.2054,0.91719],[0.2241,0.93678],[0.2427,0.95218],[0.2614,0.96328],[0.2801,0.97004],[0.2987,0.97252],[0.3174,0.97083],[0.3361,0.96515],[0.3548,0.95572],[0.3734,0.94283],[0.3921,0.92682],[0.4201,0.89773],[0.4481,0.86373],[0.4855,0.81307],[0.6442,0.58947],[0.6815,0.54499],[0.7189,0.50552],[0.7562,0.47123],[0.7935,0.44195],[0.8309,0.41727],[0.8682,0.39661],[0.9056,0.37922],[0.9523,0.3609],[1.0176,0.33887],[1.1857,0.28359],[1.5591,0.15399],[1.6338,0.1327],[1.6991,0.11738],[1.7551,0.10721],[1.8112,0.09982],[1.8765,0.09416],[1.9792,0.08881],[2.0912,0.08213],[2.1753,0.07399],[2.306,0.05749],[2.4087,0.0458],[2.4927,0.03946],[2.586,0.03569],[2.8568,0.02691],[3.2209,0.01074],[3.4076,0.00603],[3.5663,0.00521],[3.725,0.00541],[3.725,0.00541]],"replay":[[-0.0,0.36797],[0.028,0.46618],[0.056,0.57892],[0.084,0.70729],[0.1214,0.89897],[0.1774,1.19095],[0.1961,1.27454],[0.2147,1.34479],[0.2334,1.39881],[0.2427,1.41914],[0.2521,1.43488],[0.2614,1.44601],[0.2707,1.45265],[0.2801,1.45494],[0.2894,1.45313],[0.2987,1.44753],[0.3081,1.43849],[0.3174,1.4264],[0.3361,1.39471],[0.3548,1.35578],[0.3921,1.26796],[0.4388,1.16003],[0.4668,1.10223],[0.4948,1.05104],[0.5228,1.00681],[0.5508,0.96956],[0.5788,0.9386],[0.6162,0.904],[0.6628,0.86135],[0.6909,0.83004],[0.7095,0.80519],[0.7375,0.76134],[0.7655,0.7106],[0.8589,0.53358],[0.8869,0.49049],[0.9149,0.45359],[0.9523,0.41036],[1.0083,0.34541],[1.055,0.28517],[1.111,0.21341],[1.139,0.18214],[1.167,0.15546],[1.195,0.13344],[1.223,0.11543],[1.2603,0.0957],[1.3444,0.05688],[1.4004,0.03271],[1.4377,0.01976],[1.4751,0.01055],[1.5124,0.00495],[1.5591,0.00158],[1.6338,0.00016],[1.9699,0.0],[3.725,0.0],[3.725,0.0]]}},{"model":"","xticks":[0.0,2.0,4.0],"yticks":[0.0,0.5,1.0],"series":{"standard":[[-0.0,0.30563],[0.2554,0.49009],[0.3406,0.54683],[0.3974,0.5811],[0.4399,0.60401],[0.4825,0.62381],[0.5251,0.63982],[0.5535,0.64807],[0.5819,0.65417],[0.6102,0.65799],[0.6386,0.65939],[0.667,0.65832],[0.6954,0.65471],[0.7238,0.64859],[0.7522,0.64001],[0.7805,0.62905],[0.8089,0.61587],[0.8515,0.59232],[0.8941,0.56494],[0.9508,0.52399],[1.0502,0.44647],[1.1353,0.38136],[1.1921,0.34153],[1.2489,0.30572],[1.3056,0.27438],[1.3624,0.24751],[1.4192,0.22483],[1.4759,0.20587],[1.5327,0.19008],[1.5895,0.17692],[1.6604,0.16343],[1.7314,0.1525],[1.8165,0.1419],[1.9159,0.13196],[2.0436,0.12163],[2.2423,0.10827],[2.8951,0.06573],[3.0938,0.05038],[3.3493,0.03043],[3.477,0.02309],[3.6047,0.01831],[3.7466,0.01565],[3.9169,0.01493],[4.5697,0.01482],[4.882,0.0089],[5.1516,0.005],[5.3929,0.00387],[5.6625,0.00381],[5.6625,0.00381]],"replay":[[-0.0,0.31161],[0.0284,0.33368],[0.0426,0.34158],[0.0568,0.34747],[0.071,0.35152],[0.0851,0.35398],[0.1135,0.35545],[0.1561,0.35534],[0.1703,0.35648],[0.1845,0.35891],[0.1987,0.36303],[0.2129,0.36915],[0.2271,0.37754],[0.2413,0.3884],[0.2554,0.40186],[0.2838,0.43675],[0.3122,0.4818],[0.3406,0.53557],[0.3832,0.62736],[0.4683,0.8145],[0.5109,0.89337],[0.5393,0.93809],[0.5677,0.97702],[0.6102,1.02682],[0.6528,1.06872],[0.6812,1.09218],[0.7096,1.11064],[0.7238,1.11737],[0.738,1.12203],[0.7522,1.12433],[0.7664,1.12399],[0.7805,1.12076],[0.7947,1.11445],[0.8089,1.10492],[0.8231,1.0921],[0.8373,1.07603],[0.8657,1.03455],[0.8941,0.98204],[0.9367,0.88803],[1.0644,0.58429],[1.107,0.49886],[1.1495,0.42613],[1.1779,0.38449],[1.2063,0.34777],[1.2489,0.30047],[1.2914,0.26031],[1.334,0.22502],[1.3908,0.183],[1.4334,0.15478],[1.4759,0.13013],[1.5185,0.11006],[1.5469,0.09949],[1.5753,0.09107],[1.6179,0.08161],[1.703,0.06736],[1.7882,0.05161],[1.8591,0.03919],[1.9159,0.03232],[1.9727,0.02809],[2.2423,0.01379],[2.5687,0.00136],[2.668,0.00104],[2.7674,0.0031],[2.9377,0.00795],[3.0087,0.00724],[3.3067,0.00021],[3.6615,0.0],[5.6625,0.0],[5.6625,0.0]]}}]</script>
+<script type="application/json" id="qualdata">[{"title":"Previously reliable, then lost","sub":"Qwen3-8B \u00b7 Math","xticks":[0.0,1500.0,3000.0],"series":{"standard":[[0.0,70.63],[100.0,93.13],[200.0,100.0],[300.0,97.5],[400.0,100.0],[500.0,100.0],[600.0,100.0],[700.0,100.0],[800.0,100.0],[900.0,100.0],[1000.0,100.0],[1100.0,100.0],[1200.0,100.0],[1300.0,100.0],[1400.0,100.0],[1500.0,85.0],[1600.0,65.63],[1700.0,30.63],[1800.0,48.13],[1900.0,96.88],[2000.0,96.25],[2200.0,78.13],[2400.0,78.75],[2600.0,11.88],[2800.0,11.88],[3000.0,0.0],[3200.0,7.5],[3400.0,0.0],[3600.0,0.0],[3800.0,0.0],[4000.0,0.0]],"replay":[[0.0,70.63],[100.0,95.63],[200.0,93.75],[300.0,94.38],[400.0,96.25],[500.0,95.63],[600.0,97.5],[700.0,94.38],[800.0,96.88],[900.0,95.63],[1000.0,94.38],[1100.0,95.63],[1200.0,94.38],[1300.0,93.13],[1400.0,94.38],[1500.0,98.75],[1600.0,98.75],[1700.0,97.5],[1800.0,99.38],[1900.0,95.63],[2000.0,96.88],[2200.0,97.5],[2400.0,96.88],[2600.0,91.88],[2800.0,95.63],[3000.0,93.13],[3200.0,96.25],[3400.0,96.88],[3600.0,96.88],[3800.0,98.75],[4000.0,95.63]]}},{"title":"Learned during RL, then lost","sub":"Llama-3.2-3B \u00b7 Math","xticks":[0.0,1000.0,2000.0],"series":{"standard":[[0.0,0.0],[200.0,0.0],[400.0,80.63],[600.0,60.63],[800.0,46.88],[1000.0,55.0],[1400.0,41.25],[1600.0,16.25],[1800.0,1.25],[2000.0,0.0],[2200.0,0.0],[2400.0,0.63],[2600.0,7.5]],"replay":[[0.0,0.0],[200.0,0.0],[400.0,11.88],[600.0,70.0],[800.0,88.13],[1000.0,85.0],[1400.0,93.13],[1600.0,90.0],[1800.0,90.63],[2000.0,87.5],[2200.0,91.25],[2400.0,93.13],[2600.0,91.88]]}},{"title":"Repeated losses and recoveries","sub":"Qwen3-8B \u00b7 Math","xticks":[0.0,1500.0,3000.0],"series":{"standard":[[-0.0,34.38],[100.0,57.5],[200.0,81.88],[300.0,95.63],[400.0,80.63],[500.0,95.0],[600.0,97.5],[700.0,100.0],[800.0,100.0],[900.0,83.75],[1000.0,71.88],[1100.0,100.0],[1200.0,98.75],[1300.0,99.38],[1400.0,96.25],[1500.0,25.0],[1600.0,80.63],[1700.0,29.38],[1800.0,66.88],[1900.0,48.75],[2000.0,73.13],[2200.0,60.0],[2400.0,21.88],[2600.0,11.25],[2800.0,76.25],[3000.0,44.38],[3200.0,13.75],[3400.0,92.5],[3600.0,18.75],[3800.0,75.0],[4000.0,92.5]],"replay":[[-0.0,34.38],[100.0,44.38],[200.0,98.13],[300.0,100.0],[400.0,100.0],[500.0,83.75],[600.0,90.63],[700.0,88.13],[800.0,89.38],[900.0,96.88],[1000.0,96.25],[1100.0,93.13],[1200.0,100.0],[1300.0,95.63],[1400.0,98.13],[1500.0,98.75],[1600.0,99.38],[1700.0,100.0],[1800.0,97.5],[1900.0,98.13],[2000.0,96.88],[2200.0,95.63],[2400.0,85.0],[2600.0,99.38],[2800.0,96.88],[3000.0,100.0],[3200.0,100.0],[3400.0,100.0],[3600.0,100.0],[3800.0,100.0],[4000.0,100.0]]}},{"title":"Forgetting on a 3-person puzzle","sub":"Qwen2.5-3B \u00b7 KK","xticks":[0.0,3000.0,6000.0],"series":{"standard":[[0.0,10.94],[100.0,73.44],[200.0,85.94],[300.0,84.38],[400.0,70.31],[500.0,56.25],[600.0,100.0],[700.0,85.94],[800.0,70.31],[900.0,54.69],[1000.0,12.5],[1100.0,20.31],[1200.0,53.12],[1300.0,14.06],[1400.0,65.62],[1500.0,0.0],[1600.0,98.44],[1700.0,0.0],[1800.0,0.0],[1900.0,0.0],[2000.0,0.0],[2100.0,0.0],[2200.0,0.0],[2300.0,0.0],[2400.0,0.0],[2500.0,0.0],[2600.0,0.0],[2700.0,0.0],[2800.0,0.0],[2900.0,0.0],[3000.0,0.0],[3100.0,0.0],[3200.0,0.0],[3300.0,0.0],[3400.0,0.0],[3500.0,0.0],[3600.0,0.0],[3700.0,0.0],[3800.0,0.0],[3900.0,0.0],[4000.0,0.0],[4100.0,0.0],[4200.0,0.0],[4300.0,0.0],[4400.0,0.0],[4500.0,98.44],[4600.0,0.0],[4700.0,0.0],[4800.0,0.0],[4900.0,0.0],[5000.0,0.0],[5100.0,0.0],[5200.0,0.0],[5300.0,100.0],[5400.0,100.0],[5500.0,0.0],[5600.0,10.94],[5700.0,0.0],[5800.0,0.0],[5900.0,0.0],[6000.0,51.56],[6100.0,0.0],[6200.0,0.0],[6300.0,21.87],[6400.0,100.0],[6500.0,100.0],[6600.0,100.0],[6700.0,100.0],[6800.0,100.0],[6900.0,100.0],[7000.0,100.0],[7100.0,0.0],[7200.0,100.0],[7300.0,100.0],[7400.0,100.0],[7500.0,0.0],[7600.0,0.0],[7700.0,10.94],[7800.0,15.62]],"replay":[[0.0,10.94],[100.0,45.31],[200.0,75.0],[300.0,93.75],[400.0,100.0],[500.0,100.0],[600.0,100.0],[700.0,95.31],[800.0,100.0],[900.0,100.0],[1000.0,100.0],[1100.0,100.0],[1200.0,100.0],[1300.0,100.0],[1400.0,100.0],[1500.0,100.0],[1600.0,100.0],[1700.0,100.0],[1800.0,100.0],[1900.0,100.0],[2000.0,100.0],[2100.0,100.0],[2200.0,90.62],[2300.0,100.0],[2400.0,98.44],[2500.0,100.0],[2600.0,100.0],[2700.0,100.0],[2800.0,100.0],[2900.0,98.44],[3000.0,100.0],[3100.0,100.0],[3200.0,100.0],[3300.0,100.0],[3400.0,100.0],[3500.0,75.0],[3600.0,100.0],[3700.0,100.0],[3800.0,100.0],[3900.0,100.0],[4000.0,100.0],[4100.0,100.0],[4200.0,100.0],[4300.0,100.0],[4400.0,100.0],[4500.0,100.0],[4600.0,100.0],[4700.0,100.0],[4800.0,100.0],[4900.0,100.0],[5000.0,100.0],[5100.0,100.0],[5200.0,100.0],[5300.0,100.0],[5400.0,100.0],[5500.0,100.0],[5600.0,100.0],[5700.0,100.0],[5800.0,100.0],[5900.0,100.0],[6000.0,100.0],[6100.0,100.0],[6200.0,100.0],[6300.0,100.0],[6400.0,100.0],[6500.0,100.0],[6600.0,100.0],[6700.0,100.0],[6800.0,100.0],[6900.0,100.0],[7000.0,100.0],[7100.0,100.0],[7200.0,100.0],[7300.0,100.0],[7400.0,100.0],[7500.0,100.0],[7600.0,100.0],[7700.0,100.0],[7800.0,100.0]]}},{"title":"Earlier learning with replay","sub":"Qwen2.5-3B \u00b7 KK","xticks":[0.0,3000.0,6000.0],"series":{"standard":[[0.0,1.56],[100.0,0.0],[200.0,0.0],[300.0,0.0],[400.0,0.0],[500.0,0.0],[600.0,0.0],[700.0,0.0],[800.0,0.0],[900.0,0.0],[1000.0,0.0],[1100.0,0.0],[1200.0,0.0],[1300.0,0.0],[1400.0,0.0],[1500.0,0.0],[1600.0,0.0],[1700.0,0.0],[1800.0,0.0],[1900.0,0.0],[2000.0,0.0],[2100.0,0.0],[2200.0,0.0],[2300.0,0.0],[2400.0,0.0],[2500.0,0.0],[2600.0,0.0],[2700.0,0.0],[2800.0,0.0],[2900.0,0.0],[3000.0,0.0],[3100.0,0.0],[3200.0,0.0],[3300.0,0.0],[3400.0,0.0],[3500.0,0.0],[3600.0,0.0],[3700.0,0.0],[3800.0,0.0],[3900.0,0.0],[4000.0,0.0],[4100.0,0.0],[4200.0,9.37],[4300.0,60.94],[4400.0,71.87],[4500.0,95.31],[4600.0,100.0],[4700.0,100.0],[4800.0,100.0],[4900.0,100.0],[5000.0,100.0],[5100.0,100.0],[5200.0,100.0],[5300.0,100.0],[5400.0,100.0],[5500.0,100.0],[5600.0,100.0],[5700.0,100.0],[5800.0,100.0],[5900.0,100.0],[6000.0,100.0],[6100.0,100.0],[6200.0,100.0],[6300.0,100.0],[6400.0,100.0],[6500.0,100.0],[6600.0,100.0],[6700.0,100.0],[6800.0,100.0],[6900.0,100.0],[7000.0,100.0],[7100.0,100.0],[7200.0,100.0],[7300.0,100.0],[7400.0,100.0],[7500.0,100.0],[7600.0,100.0],[7700.0,100.0],[7800.0,100.0]],"replay":[[0.0,1.56],[100.0,0.0],[200.0,0.0],[300.0,0.0],[400.0,1.56],[500.0,98.44],[600.0,100.0],[700.0,100.0],[800.0,100.0],[900.0,100.0],[1000.0,100.0],[1100.0,100.0],[1200.0,100.0],[1300.0,100.0],[1400.0,100.0],[1500.0,100.0],[1600.0,100.0],[1700.0,100.0],[1800.0,100.0],[1900.0,100.0],[2000.0,100.0],[2100.0,100.0],[2200.0,90.62],[2300.0,100.0],[2400.0,76.56],[2500.0,15.62],[2600.0,100.0],[2700.0,4.69],[2800.0,100.0],[2900.0,57.81],[3000.0,100.0],[3100.0,100.0],[3200.0,100.0],[3300.0,100.0],[3400.0,100.0],[3500.0,100.0],[3600.0,100.0],[3700.0,95.31],[3800.0,100.0],[3900.0,100.0],[4000.0,98.44],[4100.0,87.5],[4200.0,96.88],[4300.0,100.0],[4400.0,84.38],[4500.0,100.0],[4600.0,100.0],[4700.0,100.0],[4800.0,100.0],[4900.0,100.0],[5000.0,100.0],[5100.0,100.0],[5200.0,100.0],[5300.0,100.0],[5400.0,100.0],[5500.0,100.0],[5600.0,100.0],[5700.0,100.0],[5800.0,92.19],[5900.0,78.12],[6000.0,92.19],[6100.0,96.88],[6200.0,82.81],[6300.0,100.0],[6400.0,96.88],[6500.0,100.0],[6600.0,100.0],[6700.0,96.88],[6800.0,100.0],[6900.0,100.0],[7000.0,100.0],[7100.0,100.0],[7200.0,100.0],[7300.0,100.0],[7400.0,100.0],[7500.0,79.69],[7600.0,100.0],[7700.0,100.0],[7800.0,100.0]]}},{"title":"Unstable retention on a 7-person puzzle","sub":"Qwen2.5-3B \u00b7 KK","xticks":[0.0,3000.0,6000.0],"series":{"standard":[[-0.0,0.0],[100.0,0.0],[200.0,0.0],[300.0,0.0],[400.0,0.0],[500.0,0.0],[600.0,0.0],[700.0,0.0],[800.0,0.0],[900.0,3.12],[1000.0,0.0],[1100.0,6.25],[1200.0,0.0],[1300.0,0.0],[1400.0,0.0],[1500.0,4.69],[1600.0,81.25],[1700.0,100.0],[1800.0,79.69],[1900.0,25.0],[2000.0,84.38],[2100.0,93.75],[2200.0,98.44],[2300.0,59.37],[2400.0,100.0],[2500.0,100.0],[2600.0,100.0],[2700.0,93.75],[2800.0,57.81],[2900.0,95.31],[3000.0,100.0],[3100.0,0.0],[3200.0,9.37],[3300.0,0.0],[3400.0,96.88],[3500.0,100.0],[3600.0,100.0],[3700.0,85.94],[3800.0,87.5],[3900.0,65.62],[4000.0,82.81],[4100.0,25.0],[4200.0,92.19],[4300.0,18.75],[4400.0,98.44],[4500.0,100.0],[4600.0,100.0],[4700.0,0.0],[4800.0,12.5],[4900.0,95.31],[5000.0,98.44],[5100.0,93.75],[5200.0,23.44],[5300.0,0.0],[5400.0,3.12],[5500.0,0.0],[5600.0,100.0],[5700.0,100.0],[5800.0,53.12],[5900.0,14.06],[6000.0,100.0],[6100.0,0.0],[6200.0,0.0],[6300.0,0.0],[6400.0,0.0],[6500.0,0.0],[6600.0,0.0],[6700.0,0.0],[6800.0,0.0],[6900.0,12.5],[7000.0,0.0],[7100.0,31.25],[7200.0,0.0],[7300.0,46.87],[7400.0,0.0],[7500.0,70.31],[7600.0,0.0],[7700.0,0.0],[7800.0,51.56]],"replay":[[-0.0,0.0],[100.0,1.56],[200.0,0.0],[300.0,7.81],[400.0,65.62],[500.0,26.56],[600.0,45.31],[700.0,100.0],[800.0,9.37],[900.0,43.75],[1000.0,21.87],[1100.0,29.69],[1200.0,56.25],[1300.0,26.56],[1400.0,53.12],[1500.0,100.0],[1600.0,17.19],[1700.0,48.44],[1800.0,40.62],[1900.0,32.81],[2000.0,70.31],[2100.0,90.62],[2200.0,85.94],[2300.0,54.69],[2400.0,82.81],[2500.0,100.0],[2600.0,93.75],[2700.0,92.19],[2800.0,93.75],[2900.0,98.44],[3000.0,89.06],[3100.0,96.88],[3200.0,87.5],[3300.0,100.0],[3400.0,98.44],[3500.0,100.0],[3600.0,100.0],[3700.0,95.31],[3800.0,98.44],[3900.0,100.0],[4000.0,100.0],[4100.0,100.0],[4200.0,95.31],[4300.0,100.0],[4400.0,100.0],[4500.0,100.0],[4600.0,100.0],[4700.0,100.0],[4800.0,100.0],[4900.0,100.0],[5000.0,100.0],[5100.0,100.0],[5200.0,100.0],[5300.0,100.0],[5400.0,100.0],[5500.0,100.0],[5600.0,100.0],[5700.0,98.44],[5800.0,100.0],[5900.0,100.0],[6000.0,100.0],[6100.0,100.0],[6200.0,100.0],[6300.0,96.88],[6400.0,90.62],[6500.0,100.0],[6600.0,100.0],[6700.0,100.0],[6800.0,100.0],[6900.0,100.0],[7000.0,100.0],[7100.0,98.44],[7200.0,92.19],[7300.0,87.5],[7400.0,93.75],[7500.0,100.0],[7600.0,93.75],[7700.0,100.0],[7800.0,100.0]]}}]</script>
+<script type="application/json" id="figdata">{"cryptarithm":[{"title":"Pass@1 (%)","ylabel":"pass@1 (%)","xticks":[0.0,2000.0,4000.0,6000.0],"yticks":[0.0,20.0,40.0,60.0],"series":{"standard":[[-0.0,0.444],[50.0,11.853],[75.0,27.762],[125.0,29.369],[175.0,29.609],[200.0,31.041],[250.0,31.369],[300.0,31.163],[350.0,31.062],[375.0,31.353],[425.0,31.312],[475.0,30.462],[525.0,31.069],[575.0,31.444],[625.0,31.381],[650.0,31.181],[700.0,31.269],[775.0,31.6],[825.0,31.4],[875.0,31.156],[925.0,31.387],[950.0,30.044],[1000.0,31.384],[1050.0,31.738],[1100.0,31.75],[1125.0,31.569],[1225.0,31.219],[1275.0,31.562],[1300.0,31.584],[1350.0,30.091],[1400.0,31.212],[1425.0,31.828],[1475.0,30.994],[1550.0,31.656],[1575.0,31.725],[1650.0,31.391],[1700.0,31.8],[1775.0,31.828],[1850.0,31.772],[1900.0,31.778],[1950.0,31.0],[1975.0,31.456],[2075.0,31.506],[2125.0,31.509],[2200.0,31.534],[2250.0,31.597],[2300.0,31.619],[2325.0,31.8],[2375.0,31.387],[2425.0,31.988],[2450.0,31.622],[2500.0,31.678],[2550.0,31.65],[2575.0,31.6],[2675.0,31.556],[2800.0,31.609],[2850.0,31.366],[2875.0,31.503],[2975.0,31.637],[3025.0,31.597],[3100.0,31.6],[3150.0,31.328],[3200.0,31.522],[3225.0,31.375],[3275.0,31.038],[3325.0,30.628],[3375.0,31.603],[3425.0,31.609],[3475.0,31.484],[3500.0,31.197],[3550.0,31.6],[3600.0,31.978],[3650.0,31.534],[3675.0,31.188],[3725.0,31.406],[3775.0,31.6],[3800.0,31.159],[3850.0,31.431],[3900.0,31.6],[3925.0,27.591],[3975.0,31.6],[4075.0,31.316],[4100.0,31.597],[4225.0,31.216],[4325.0,31.6],[4350.0,31.8],[4400.0,31.2],[4450.0,31.272],[4500.0,31.684],[4525.0,31.8],[4575.0,31.6],[4625.0,31.6],[4700.0,31.6],[4750.0,31.4],[4825.0,31.172],[4850.0,31.409],[4900.0,31.312],[5200.0,31.625],[5225.0,31.8],[5400.0,31.6],[5600.0,31.8],[5625.0,31.4],[5700.0,31.622],[5750.0,31.753],[5800.0,31.153],[5825.0,31.097],[5875.0,31.6],[5925.0,31.416],[5950.0,31.8],[6000.0,31.775]],"replay":[[-0.0,0.444],[50.0,24.609],[100.0,29.597],[175.0,35.978],[225.0,37.359],[275.0,38.053],[350.0,40.153],[400.0,38.116],[450.0,43.256],[500.0,42.781],[550.0,43.366],[625.0,44.462],[675.0,44.675],[725.0,45.044],[775.0,44.753],[825.0,44.759],[900.0,45.622],[975.0,45.603],[1050.0,46.556],[1125.0,46.784],[1175.0,45.478],[1225.0,46.138],[1300.0,46.216],[1375.0,46.478],[1425.0,46.469],[1475.0,46.272],[1525.0,46.288],[1575.0,45.978],[1650.0,43.494],[1700.0,49.087],[1750.0,50.925],[1800.0,51.991],[1850.0,51.962],[1900.0,52.653],[1975.0,53.194],[2025.0,51.947],[2075.0,52.138],[2125.0,52.616],[2175.0,53.366],[2250.0,53.619],[2300.0,53.587],[2350.0,52.712],[2400.0,53.322],[2450.0,53.194],[2500.0,53.119],[2550.0,53.631],[2600.0,53.456],[2650.0,53.344],[2700.0,54.212],[2775.0,53.837],[2850.0,53.909],[2900.0,53.619],[2950.0,53.725],[3000.0,53.987],[3050.0,54.388],[3100.0,54.334],[3150.0,53.575],[3200.0,53.744],[3250.0,53.841],[3300.0,54.253],[3375.0,54.016],[3425.0,55.05],[3475.0,53.753],[3525.0,56.034],[3575.0,55.125],[3625.0,54.659],[3675.0,55.166],[3725.0,55.747],[3775.0,54.694],[3825.0,55.603],[3875.0,55.362],[3950.0,56.666],[4000.0,56.719],[4050.0,56.466],[4100.0,56.391],[4150.0,56.919],[4200.0,56.487],[4250.0,56.656],[4300.0,55.978],[4350.0,57.319],[4400.0,56.131],[4450.0,55.594],[4525.0,57.091],[4575.0,56.547],[4625.0,57.831],[4675.0,58.3],[4725.0,55.356],[4775.0,57.638],[4825.0,57.847],[4875.0,56.656],[4925.0,57.753],[4975.0,56.066],[5025.0,57.622],[5100.0,56.825],[5150.0,56.922],[5200.0,56.903],[5250.0,57.497],[5300.0,57.334],[5350.0,57.759],[5400.0,57.716],[5450.0,58.237],[5525.0,57.85],[5600.0,58.938],[5650.0,57.953],[5725.0,58.503],[5800.0,58.337],[5875.0,57.4],[5925.0,58.422],[5975.0,58.222],[6000.0,58.569]]}},{"title":"Newly solved prompts","ylabel":"num. of prompts","xticks":[0.0,2000.0,4000.0,6000.0],"yticks":[0.0,50.0,100.0,150.0,200.0],"series":{"standard":[[-0.0,0.001],[25.0,117.0],[50.0,99.0],[100.0,87.0],[125.0,90.0],[150.0,94.0],[175.0,88.0],[225.0,95.0],[250.0,94.0],[275.0,91.0],[300.0,94.0],[325.0,94.0],[375.0,94.0],[425.0,94.0],[450.0,90.0],[525.0,93.0],[625.0,95.0],[650.0,94.0],[750.0,94.0],[775.0,95.0],[825.0,93.0],[925.0,94.0],[950.0,92.0],[975.0,89.0],[1000.0,94.0],[1075.0,95.0],[1100.0,96.0],[1150.0,94.0],[1300.0,94.0],[1325.0,86.0],[1375.0,95.0],[1400.0,95.0],[1425.0,97.0],[1450.0,96.0],[1475.0,93.0],[1525.0,95.0],[1550.0,96.0],[1625.0,96.0],[1650.0,94.0],[1700.0,96.0],[1775.0,96.0],[1825.0,94.0],[1850.0,95.0],[1925.0,95.0],[1975.0,95.0],[2125.0,95.0],[2150.0,94.0],[2175.0,95.0],[2375.0,93.0],[2400.0,96.0],[2450.0,96.0],[2475.0,95.0],[2500.0,96.0],[2575.0,95.0],[2600.0,96.0],[2625.0,95.0],[2750.0,95.0],[2800.0,96.0],[2850.0,94.0],[2875.0,95.0],[2925.0,95.0],[2950.0,96.0],[3025.0,95.0],[3125.0,95.0],[3150.0,94.0],[3175.0,85.0],[3250.0,92.0],[3275.0,95.0],[3300.0,93.0],[3325.0,93.0],[3350.0,95.0],[3500.0,96.0],[3525.0,94.0],[3550.0,95.0],[3575.0,93.0],[3625.0,96.0],[3650.0,95.0],[3675.0,93.0],[3700.0,94.0],[3725.0,94.0],[3775.0,95.0],[3800.0,94.0],[3825.0,95.0],[3900.0,95.0],[3925.0,82.0],[4000.0,95.0],[4025.0,94.0],[4050.0,95.0],[4075.0,94.0],[4350.0,95.0],[4375.0,93.0],[4400.0,94.0],[4475.0,94.0],[4500.0,95.0],[4600.0,94.0],[4625.0,95.0],[4700.0,95.0],[4725.0,93.0],[4825.0,94.0],[4850.0,95.0],[4875.0,93.0],[4900.0,95.0],[5600.0,95.0],[5650.0,95.0],[5750.0,95.0],[5800.0,93.0],[5825.0,93.0],[5875.0,95.0],[6000.0,95.0],[6000.0,95.0]],"replay":[[-0.0,0.001],[50.0,88.0],[100.0,103.0],[150.0,116.0],[200.0,145.0],[250.0,153.0],[300.0,151.0],[350.0,152.0],[400.0,146.0],[450.0,149.0],[500.0,152.0],[525.0,157.0],[575.0,155.0],[625.0,153.0],[700.0,157.0],[750.0,158.0],[800.0,155.0],[850.0,151.0],[900.0,155.0],[950.0,155.0],[1000.0,156.0],[1050.0,157.0],[1100.0,155.0],[1175.0,154.0],[1225.0,154.0],[1275.0,155.0],[1375.0,157.0],[1425.0,158.0],[1475.0,156.0],[1575.0,158.0],[1625.0,157.0],[1675.0,183.0],[1725.0,184.0],[1750.0,185.0],[1800.0,183.0],[1850.0,188.0],[1900.0,189.0],[1950.0,188.0],[2000.0,187.0],[2075.0,188.0],[2125.0,187.0],[2175.0,186.0],[2250.0,190.0],[2325.0,188.0],[2375.0,187.0],[2425.0,187.0],[2475.0,188.0],[2575.0,185.0],[2625.0,193.0],[2675.0,194.0],[2725.0,192.0],[2775.0,194.0],[2850.0,191.0],[2900.0,190.0],[2950.0,195.0],[2975.0,192.0],[3025.0,192.0],[3075.0,195.0],[3175.0,193.0],[3225.0,193.0],[3275.0,193.0],[3325.0,192.0],[3375.0,197.0],[3425.0,202.0],[3500.0,203.0],[3550.0,202.0],[3600.0,205.0],[3650.0,206.0],[3700.0,202.0],[3750.0,203.0],[3825.0,204.0],[3875.0,204.0],[3925.0,205.0],[3975.0,206.0],[4050.0,204.0],[4100.0,207.0],[4150.0,207.0],[4225.0,207.0],[4300.0,205.0],[4375.0,207.0],[4425.0,208.0],[4475.0,206.0],[4525.0,207.0],[4600.0,208.0],[4650.0,205.0],[4700.0,209.0],[4750.0,204.0],[4800.0,209.0],[4850.0,206.0],[4900.0,207.0],[4950.0,208.0],[5000.0,208.0],[5050.0,208.0],[5100.0,206.0],[5150.0,204.0],[5200.0,204.0],[5250.0,207.0],[5325.0,203.0],[5375.0,206.0],[5400.0,208.0],[5450.0,208.0],[5500.0,209.0],[5575.0,209.0],[5650.0,208.0],[5725.0,208.0],[5825.0,209.0],[5875.0,205.0],[5925.0,207.0],[5975.0,208.0],[6000.0,208.0]]}},{"title":"Recovered prompts","ylabel":"num. of prompts","xticks":[0.0,2000.0,4000.0,6000.0],"yticks":[0.0,20.0,40.0,60.0,80.0],"series":{"standard":[[0.0,0.0],[125.0,3.0],[150.0,7.0],[200.0,8.0],[225.0,8.0],[275.0,4.0],[300.0,7.0],[350.0,6.0],[375.0,8.0],[425.0,7.0],[500.0,6.0],[525.0,9.0],[600.0,9.0],[625.0,9.0],[675.0,10.0],[700.0,9.0],[800.0,10.0],[825.0,9.0],[875.0,8.0],[900.0,10.0],[950.0,8.0],[1000.0,11.0],[1050.0,13.0],[1100.0,14.0],[1150.0,12.0],[1200.0,11.0],[1225.0,11.0],[1275.0,12.0],[1325.0,14.0],[1375.0,13.0],[1425.0,15.0],[1450.0,14.0],[1500.0,13.0],[1525.0,13.0],[1625.0,14.0],[1650.0,12.0],[1700.0,15.0],[1775.0,15.0],[1825.0,13.0],[1850.0,14.0],[1900.0,14.0],[1950.0,13.0],[2100.0,13.0],[2150.0,13.0],[2175.0,14.0],[2250.0,13.0],[2275.0,14.0],[2375.0,12.0],[2400.0,15.0],[2450.0,14.0],[2575.0,13.0],[2600.0,14.0],[2750.0,13.0],[2800.0,15.0],[2850.0,13.0],[2875.0,14.0],[2925.0,13.0],[2950.0,14.0],[3000.0,16.0],[3025.0,13.0],[3125.0,14.0],[3175.0,8.0],[3200.0,13.0],[3250.0,10.0],[3275.0,13.0],[3325.0,13.0],[3350.0,14.0],[3425.0,16.0],[3450.0,17.0],[3500.0,16.0],[3550.0,16.0],[3575.0,14.0],[3625.0,17.0],[3650.0,17.0],[3750.0,17.0],[3775.0,16.0],[3825.0,17.0],[3850.0,16.0],[3925.0,11.0],[3950.0,16.0],[4075.0,15.0],[4200.0,16.0],[4225.0,15.0],[4325.0,16.0],[4350.0,17.0],[4425.0,15.0],[4475.0,15.0],[4525.0,17.0],[4550.0,16.0],[4600.0,15.0],[4700.0,16.0],[4725.0,15.0],[4775.0,14.0],[4800.0,14.0],[4875.0,14.0],[4900.0,16.0],[5000.0,17.0],[5050.0,17.0],[5150.0,16.0],[5175.0,17.0],[5400.0,16.0],[5600.0,17.0],[5625.0,15.0],[5750.0,17.0],[5775.0,15.0],[5825.0,14.0],[5850.0,17.0],[5925.0,16.0],[5950.0,17.0],[6000.0,17.0]],"replay":[[0.0,0.0],[75.0,2.0],[125.0,13.0],[175.0,20.0],[225.0,31.0],[275.0,33.0],[325.0,34.0],[375.0,31.0],[425.0,37.0],[475.0,36.0],[525.0,44.0],[575.0,45.0],[625.0,42.0],[675.0,42.0],[725.0,45.0],[775.0,44.0],[825.0,42.0],[875.0,41.0],[925.0,45.0],[975.0,42.0],[1025.0,44.0],[1100.0,44.0],[1175.0,43.0],[1225.0,42.0],[1275.0,44.0],[1325.0,47.0],[1400.0,47.0],[1450.0,47.0],[1500.0,44.0],[1550.0,45.0],[1600.0,44.0],[1650.0,51.0],[1700.0,56.0],[1750.0,54.0],[1800.0,55.0],[1850.0,55.0],[1900.0,56.0],[1950.0,56.0],[2025.0,57.0],[2150.0,58.0],[2200.0,58.0],[2250.0,59.0],[2300.0,58.0],[2350.0,57.0],[2425.0,56.0],[2475.0,56.0],[2525.0,59.0],[2575.0,59.0],[2625.0,63.0],[2675.0,64.0],[2725.0,59.0],[2775.0,61.0],[2850.0,61.0],[2900.0,59.0],[2950.0,66.0],[3025.0,64.0],[3075.0,66.0],[3125.0,61.0],[3175.0,63.0],[3225.0,64.0],[3275.0,63.0],[3325.0,62.0],[3375.0,66.0],[3475.0,62.0],[3525.0,68.0],[3575.0,67.0],[3625.0,67.0],[3675.0,70.0],[3725.0,71.0],[3775.0,69.0],[3825.0,70.0],[3900.0,69.0],[3975.0,73.0],[4025.0,74.0],[4075.0,76.0],[4125.0,74.0],[4175.0,77.0],[4225.0,77.0],[4275.0,75.0],[4325.0,78.0],[4375.0,77.0],[4425.0,79.0],[4475.0,77.0],[4525.0,76.0],[4575.0,79.0],[4650.0,75.0],[4700.0,76.0],[4750.0,75.0],[4825.0,78.0],[4875.0,80.0],[4925.0,82.0],[4975.0,80.0],[5075.0,82.0],[5125.0,81.0],[5175.0,79.0],[5225.0,82.0],[5300.0,78.0],[5350.0,81.0],[5425.0,79.0],[5475.0,80.0],[5525.0,84.0],[5575.0,84.0],[5650.0,82.0],[5700.0,82.0],[5750.0,81.0],[5800.0,83.0],[5850.0,84.0],[5900.0,81.0],[5975.0,81.0],[6000.0,81.0]]}},{"title":"Non-zero advantage (%)","ylabel":"% of training prompts","xticks":[0.0,2000.0,4000.0,6000.0],"yticks":[0.0,10.0,20.0,30.0],"series":{"standard":[[0.0,6.453],[50.0,29.864],[75.0,2.931],[125.0,2.148],[200.0,1.044],[250.0,0.3],[300.0,0.645],[350.0,0.809],[400.0,0.183],[450.0,0.217],[475.0,0.522],[525.0,0.817],[575.0,0.15],[625.0,0.538],[675.0,0.0],[750.0,0.443],[800.0,0.865],[825.0,0.205],[875.0,0.332],[925.0,0.382],[950.0,0.702],[1000.0,0.781],[1050.0,0.05],[1100.0,0.176],[1125.0,0.705],[1175.0,0.928],[1225.0,0.602],[1275.0,1.405],[1300.0,0.377],[1350.0,1.01],[1400.0,0.272],[1425.0,0.868],[1475.0,0.614],[1525.0,0.433],[1575.0,0.288],[1600.0,0.05],[1675.0,0.327],[1750.0,0.0],[1800.0,0.288],[1825.0,0.25],[1900.0,0.0],[1950.0,1.668],[1975.0,0.2],[2025.0,0.405],[2075.0,0.455],[2125.0,0.05],[2150.0,0.0],[2225.0,0.0],[2325.0,0.05],[2375.0,0.479],[2400.0,0.2],[2450.0,0.634],[2550.0,0.088],[2575.0,0.0],[2625.0,0.272],[2675.0,0.176],[2750.0,0.0],[2775.0,0.217],[2825.0,0.375],[2875.0,0.088],[2900.0,0.456],[2950.0,0.05],[3025.0,0.0],[3075.0,0.05],[3100.0,0.0],[3150.0,0.722],[3200.0,0.506],[3275.0,0.183],[3300.0,0.641],[3350.0,0.961],[3400.0,0.05],[3425.0,0.522],[3475.0,0.249],[3525.0,0.0],[3575.0,0.722],[3600.0,0.0],[3675.0,0.366],[3725.0,0.155],[3775.0,0.0],[3825.0,0.0],[3875.0,0.217],[3925.0,1.033],[3950.0,0.296],[4000.0,0.05],[4050.0,0.183],[4100.0,0.0],[4125.0,0.0],[4175.0,0.155],[4250.0,0.0],[4350.0,0.05],[4375.0,0.365],[4425.0,0.205],[4475.0,0.0],[4575.0,0.0],[4625.0,0.0],[4725.0,0.25],[4775.0,0.05],[4800.0,0.2],[4850.0,0.0],[4900.0,0.0],[4925.0,0.0],[4975.0,0.0],[5025.0,0.189],[5700.0,0.0],[5725.0,0.2],[5775.0,0.0],[5825.0,0.0],[5950.0,0.2],[5975.0,0.0],[6000.0,0.0]],"replay":[[0.0,6.453],[50.0,15.609],[100.0,14.924],[150.0,10.272],[200.0,13.671],[275.0,19.458],[325.0,19.244],[375.0,6.648],[450.0,6.306],[500.0,6.345],[550.0,6.837],[600.0,4.837],[650.0,4.225],[725.0,3.482],[775.0,3.199],[825.0,2.202],[875.0,2.932],[925.0,2.054],[1000.0,2.027],[1050.0,2.323],[1100.0,1.996],[1175.0,5.33],[1225.0,1.582],[1275.0,2.175],[1325.0,4.635],[1375.0,2.629],[1425.0,3.163],[1475.0,3.095],[1525.0,3.573],[1575.0,3.262],[1650.0,19.265],[1700.0,10.672],[1750.0,6.618],[1800.0,4.734],[1850.0,7.659],[1900.0,5.488],[1950.0,4.472],[2000.0,4.612],[2075.0,6.731],[2125.0,5.594],[2175.0,5.031],[2225.0,5.377],[2275.0,5.829],[2325.0,4.331],[2375.0,2.918],[2425.0,3.547],[2475.0,6.413],[2550.0,3.237],[2600.0,4.917],[2650.0,6.936],[2700.0,4.317],[2750.0,4.576],[2825.0,2.837],[2875.0,4.508],[2925.0,3.8],[3000.0,3.749],[3050.0,2.928],[3100.0,3.031],[3150.0,2.173],[3200.0,5.062],[3250.0,3.58],[3325.0,2.497],[3375.0,2.99],[3450.0,3.167],[3500.0,4.723],[3550.0,4.24],[3600.0,6.659],[3650.0,5.32],[3700.0,4.254],[3750.0,5.149],[3800.0,4.407],[3850.0,4.81],[3950.0,3.633],[4000.0,3.726],[4050.0,3.772],[4100.0,4.869],[4175.0,3.681],[4225.0,3.639],[4275.0,3.857],[4325.0,4.416],[4400.0,3.487],[4450.0,5.446],[4500.0,4.59],[4550.0,2.963],[4600.0,5.879],[4650.0,3.459],[4700.0,1.888],[4750.0,3.144],[4800.0,2.838],[4875.0,6.219],[4925.0,4.21],[4975.0,3.813],[5025.0,5.178],[5075.0,2.64],[5150.0,4.253],[5200.0,4.871],[5275.0,3.831],[5350.0,3.806],[5400.0,4.753],[5475.0,3.442],[5525.0,3.483],[5575.0,2.31],[5625.0,2.95],[5675.0,3.518],[5725.0,2.875],[5825.0,4.612],[5875.0,2.357],[5925.0,2.574],[5975.0,2.325],[6000.0,2.293]]}}],"rl":[{"model":"Qwen2.5-3B","task":"Math","panels":[{"title":"Pass@1 (%)","xticks":[0.0,2000.0,4000.0],"yticks":[15.0,20.0,25.0],"series":{"standard":[[-0.0,15.506],[200.0,21.417],[600.0,20.573],[1000.0,21.544],[1400.0,21.576],[1800.0,22.944],[2200.0,22.943],[2600.0,23.219],[3000.0,23.202],[3400.0,23.156],[3600.0,23.075],[3800.0,22.921],[4000.0,22.807],[4200.0,22.725],[4400.0,23.291],[4600.0,23.437],[4800.0,23.636]],"replay":[[-0.0,15.506],[200.0,19.993],[600.0,20.721],[1000.0,21.984],[1400.0,22.752],[1800.0,23.316],[2200.0,23.766],[2600.0,24.246],[3000.0,24.632],[3400.0,24.88],[3600.0,24.917],[3800.0,24.894],[4000.0,24.993],[4200.0,25.163],[4400.0,25.218],[4600.0,25.343],[4800.0,25.33]]}},{"title":"Pass@128 (%)","xticks":[0.0,2000.0,4000.0],"yticks":[60.0,70.0],"series":{"standard":[[0.0,70.034],[200.0,67.347],[600.0,65.86],[1000.0,62.991],[1400.0,60.272],[1800.0,59.03],[2200.0,57.851],[2600.0,58.409],[3000.0,57.292],[3400.0,55.719],[3600.0,54.323],[3800.0,53.144],[4000.0,53.944],[4200.0,54.14],[4400.0,54.874],[4600.0,56.307],[4800.0,56.756]],"replay":[[0.0,70.034],[200.0,70.219],[600.0,70.427],[1000.0,70.415],[1400.0,70.036],[1800.0,69.559],[2200.0,69.002],[2600.0,69.42],[3000.0,69.177],[3400.0,69.593],[3600.0,68.708],[3800.0,68.071],[4000.0,66.888],[4200.0,66.533],[4400.0,66.558],[4600.0,66.895],[4800.0,67.182]]}},{"title":"Attained gain (pp)","xticks":[0.0,2000.0,4000.0],"yticks":[0.0,5.0,10.0,15.0],"series":{"standard":[[0.0,-0.0],[200.0,6.65],[600.0,7.377],[1000.0,8.957],[1400.0,10.15],[1800.0,11.718],[2200.0,12.644],[2600.0,13.448],[3000.0,14.097],[3400.0,14.745],[3600.0,15.16],[3800.0,15.432],[4000.0,15.747],[4200.0,16.066],[4400.0,16.37],[4600.0,16.78],[4800.0,17.21]],"replay":[[0.0,-0.0],[200.0,4.814],[600.0,5.651],[1000.0,7.145],[1400.0,8.157],[1800.0,8.977],[2200.0,9.707],[2600.0,10.433],[3000.0,10.984],[3400.0,11.432],[3600.0,11.681],[3800.0,11.886],[4000.0,12.146],[4200.0,12.467],[4400.0,12.664],[4600.0,12.805],[4800.0,13.419]]}},{"title":"Unrecovered loss (pp)","xticks":[0.0,2000.0,4000.0],"yticks":[0.0,5.0,10.0],"series":{"standard":[[-0.0,-0.0],[200.0,0.74],[600.0,2.31],[1000.0,2.919],[1400.0,4.081],[1800.0,4.28],[2200.0,5.207],[2600.0,5.735],[3000.0,6.401],[3400.0,7.096],[3600.0,7.591],[3800.0,8.017],[4000.0,8.446],[4200.0,8.847],[4400.0,8.585],[4600.0,8.679],[4800.0,9.621]],"replay":[[-0.0,-0.0],[200.0,0.327],[600.0,0.436],[1000.0,0.667],[1400.0,0.911],[1800.0,1.168],[2200.0,1.448],[2600.0,1.693],[3000.0,1.858],[3400.0,2.058],[3600.0,2.271],[3800.0,2.498],[4000.0,2.659],[4200.0,2.81],[4400.0,2.952],[4600.0,3.062],[4800.0,3.393]]}}]},{"model":"Qwen3-1.7B-Base","task":"Coding","panels":[{"title":"Pass@1 (%)","xticks":[0.0,200.0,400.0],"yticks":[30.0,40.0,50.0,60.0],"series":{"standard":[[-0.0,32.187],[30.0,56.933],[60.0,59.082],[90.0,62.505],[120.0,63.197],[150.0,62.755],[180.0,62.333],[210.0,62.108],[240.0,62.28],[270.0,62.607],[300.0,62.767],[330.0,62.498],[360.0,62.48],[390.0,62.558],[420.0,63.068],[450.0,63.102],[480.0,63.136]],"replay":[[-0.0,32.187],[30.0,56.059],[60.0,57.596],[90.0,60.507],[120.0,61.856],[150.0,62.942],[180.0,63.898],[210.0,64.686],[240.0,65.127],[270.0,65.343],[300.0,65.382],[330.0,65.489],[360.0,65.508],[390.0,65.341],[420.0,65.172],[450.0,65.08],[480.0,65.123]]}},{"title":"Pass@128 (%)","xticks":[0.0,200.0,400.0],"yticks":[70.0,75.0,80.0,85.0],"series":{"standard":[[0.0,86.796],[30.0,85.705],[60.0,83.649],[90.0,78.915],[120.0,75.492],[150.0,73.173],[180.0,72.993],[210.0,72.212],[240.0,71.821],[270.0,71.421],[300.0,71.233],[330.0,71.028],[360.0,71.062],[390.0,71.5],[420.0,71.476],[450.0,71.29],[480.0,70.787]],"replay":[[0.0,86.796],[30.0,86.826],[60.0,86.838],[90.0,86.902],[120.0,86.982],[150.0,86.892],[180.0,86.897],[210.0,86.556],[240.0,86.164],[270.0,85.857],[300.0,85.391],[330.0,85.278],[360.0,85.017],[390.0,85.147],[420.0,84.987],[450.0,84.84],[480.0,84.792]]}},{"title":"Attained gain (pp)","xticks":[0.0,200.0,400.0],"yticks":[0.0,20.0,40.0],"series":{"standard":[[0.0,0.0],[30.0,24.924],[60.0,27.854],[90.0,32.673],[120.0,34.767],[150.0,35.901],[180.0,36.282],[210.0,36.51],[240.0,36.871],[270.0,37.138],[300.0,37.365],[330.0,37.478],[360.0,37.736],[390.0,37.989],[420.0,38.229],[450.0,38.275],[480.0,38.675]],"replay":[[0.0,0.0],[30.0,23.857],[60.0,25.372],[90.0,28.424],[120.0,29.977],[150.0,31.347],[180.0,32.578],[210.0,33.611],[240.0,34.4],[270.0,35.049],[300.0,35.501],[330.0,35.889],[360.0,36.188],[390.0,36.421],[420.0,36.598],[450.0,36.661],[480.0,37.108]]}},{"title":"Unrecovered loss (pp)","xticks":[0.0,200.0,400.0],"yticks":[0.0,5.0],"series":{"standard":[[-0.0,-0.0],[30.0,0.178],[60.0,0.96],[90.0,2.355],[120.0,3.757],[150.0,5.334],[180.0,6.137],[210.0,6.59],[240.0,6.778],[270.0,6.719],[300.0,6.786],[330.0,7.167],[360.0,7.444],[390.0,7.619],[420.0,7.348],[450.0,7.298],[480.0,7.885]],"replay":[[-0.0,-0.0],[30.0,-0.015],[60.0,-0.036],[90.0,0.105],[120.0,0.308],[150.0,0.592],[180.0,0.868],[210.0,1.111],[240.0,1.46],[270.0,1.894],[300.0,2.307],[330.0,2.587],[360.0,2.868],[390.0,3.268],[420.0,3.613],[450.0,3.818],[480.0,4.115]]}}]}]}</script>
+<script>
+window.MathJax={
+  tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']],processEscapes:false},
+  options:{ignoreHtmlClass:'nomath',skipHtmlTags:['script','noscript','style','textarea','pre','code']},
+  svg:{fontCache:'global'}
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js" id="MathJax-script" async></script>
+<script>
+(function(){
+"use strict";
+var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var NS="http://www.w3.org/2000/svg";
+function el(n,a){var e=document.createElementNS(NS,n);for(var k in a){if(Object.prototype.hasOwnProperty.call(a,k))e.setAttribute(k,a[k]);}return e;}
+function txt(e,s){e.textContent=s;return e;}
+var MONO='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+
+/* play / pause control shared by every animated panel */
+var ICO_PLAY='<svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true" focusable="false">'+
+  '<path d="M3.3 1.9 11.5 7 3.3 12.1Z" fill="currentColor"/></svg>';
+var ICO_PAUSE='<svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true" focusable="false">'+
+  '<rect x="3.3" y="2" width="2.9" height="10" rx="1" fill="currentColor"/>'+
+  '<rect x="7.8" y="2" width="2.9" height="10" rx="1" fill="currentColor"/></svg>';
+function setPlay(btn,playing){
+  if(!btn) return;
+  btn.innerHTML=playing?ICO_PAUSE:ICO_PLAY;
+  btn.setAttribute("aria-label",playing?"Pause animation":"Play animation");
+  btn.title=playing?"Pause":"Play";
+}
+/* drives a panel whose whole state is a function of u in [0,1] */
+function mountPlayer(root,dur,setU){
+  var btn=root.querySelector('[data-act="replay"]');
+  var raf=null,playing=false,cur=0,u0=0,t0=0;
+  function stop(){ playing=false; if(raf) cancelAnimationFrame(raf); raf=null; setPlay(btn,false); }
+  function frame(ts){
+    if(!playing) return;
+    cur=u0+(ts-t0)/dur;
+    if(cur>=1){ cur=1; setU(1); stop(); return; }
+    setU(cur); raf=requestAnimationFrame(frame);
+  }
+  function play(){
+    if(reduce){ cur=1; setU(1); setPlay(btn,false); return; }
+    if(cur>=1) cur=0;
+    u0=cur; t0=performance.now(); playing=true; setPlay(btn,true);
+    raf=requestAnimationFrame(frame);
+  }
+  if(btn) btn.addEventListener("click",function(){ playing?stop():play(); });
+  setPlay(btn,false);
+  if(reduce || !window.IntersectionObserver){ cur=1; setU(1); return; }
+  cur=0; setU(0);
+  var seen=false;
+  var io=new IntersectionObserver(function(es){ es.forEach(function(e){
+    if(e.isIntersecting&&!seen){ seen=true; io.disconnect(); play(); }
+  }); },{threshold:.25});
+  io.observe(root);
+}
+var DATA={};
+try{ DATA=JSON.parse(document.getElementById("figdata").textContent); }catch(e){ DATA={}; }
+
+/* ============================================================
+   A small line-chart panel driven by a 0..1 progress value.
+   Data are the paper's own curves, read out of the figure PDFs.
+   ============================================================ */
+function makePanel(host,spec){
+  var W=256,H=158,L=40,R=W-36,T=14,B=H-30;
+  var wrap=document.createElement("div"); wrap.className="cell";
+  var h=document.createElement("h4"); h.textContent=spec.title; wrap.appendChild(h);
+  var svg=el("svg",{class:"chart",viewBox:"0 0 "+W+" "+H,role:"img"});
+  svg.setAttribute("aria-label",spec.title);
+  wrap.appendChild(svg); host.appendChild(wrap);
+
+  var all=[].concat(spec.series.standard||[],spec.series.replay||[]);
+  var xs=all.map(function(p){return p[0];}), ys=all.map(function(p){return p[1];});
+  var x0=Math.min.apply(null,xs), x1=Math.max.apply(null,xs);
+  var yt=(spec.yticks||[]).slice();
+  var y0=Math.min.apply(null,ys), y1=Math.max.apply(null,ys);
+  yt.forEach(function(v){ y0=Math.min(y0,v); y1=Math.max(y1,v); });
+  var pad=(y1-y0)*0.12||1; y0-=pad; y1+=pad;
+  function X(v){return L+(v-x0)/((x1-x0)||1)*(R-L);}
+  function Y(v){return B-(v-y0)/((y1-y0)||1)*(B-T);}
+
+  yt.forEach(function(v){
+    svg.appendChild(el("line",{x1:L,y1:Y(v),x2:R,y2:Y(v),stroke:"#eef0f2","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:L-6,y:Y(v)+3.5,"text-anchor":"end",fill:"#8a8f96",
+      "font-size":11,"font-family":MONO}),String(v)));
+  });
+  (spec.xticks||[]).forEach(function(v){
+    if(v<x0-1||v>x1+1) return;
+    svg.appendChild(el("line",{x1:X(v),y1:B,x2:X(v),y2:B+4,stroke:"#c9ced3","stroke-width":1}));
+    var lab=v>=1000?(v/1000)+"k":String(v);
+    svg.appendChild(txt(el("text",{x:X(v),y:B+15,"text-anchor":"middle",fill:"#8a8f96",
+      "font-size":11,"font-family":MONO}),lab));
+  });
+  svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
+  svg.appendChild(txt(el("text",{x:(L+R)/2,y:H-4,"text-anchor":"middle",fill:"#8a8f96",
+    "font-size":11}),"training step"));
+
+  var lines={},dots={},tags={};
+  ["standard","replay"].forEach(function(k,i){
+    if(!spec.series[k]) return;
+    var col=k==="standard"?"#123b5d":"#e66a2c";
+    lines[k]=el("polyline",{fill:"none",stroke:col,"stroke-width":1.9,
+      "stroke-linejoin":"round","stroke-linecap":"round",points:""});
+    svg.appendChild(lines[k]);
+    dots[k]=el("circle",{r:2.8,fill:col});
+    svg.appendChild(dots[k]);
+    tags[k]=txt(el("text",{"font-size":11,"font-family":MONO,fill:col,"text-anchor":"start",
+      x:R+3,y:T+10+i*11}),"");
+    svg.appendChild(tags[k]);
+  });
+
+  function render(u){
+    var endX=x0+(x1-x0)*u, ends=[];
+    ["standard","replay"].forEach(function(k){
+      var s=spec.series[k]; if(!s) return;
+      var pts=[],last=null;
+      for(var j=0;j<s.length;j++){
+        if(s[j][0]<=endX){ pts.push(X(s[j][0]).toFixed(1)+","+Y(s[j][1]).toFixed(1)); last=s[j]; }
+      }
+      if(!last){ last=s[0]; pts.push(X(last[0]).toFixed(1)+","+Y(last[1]).toFixed(1)); }
+      lines[k].setAttribute("points",pts.join(" "));
+      dots[k].setAttribute("cx",X(last[0])); dots[k].setAttribute("cy",Y(last[1]));
+      tags[k].textContent=last[1].toFixed(1);
+      ends.push({k:k,y:Y(last[1])});
+    });
+    // Stack the value labels in the same vertical order as the lines they
+    // name, nudging them apart only when the two endpoints nearly coincide.
+    ends.sort(function(a,b){return a.y-b.y;});
+    var GAP=10.5,prev=-1e9;
+    ends.forEach(function(e){ e.ty=Math.max(e.y,prev+GAP); prev=e.ty; });
+    var over=prev-B; if(over>0) ends.forEach(function(e){ e.ty-=over; });
+    ends.forEach(function(e){ tags[e.k].setAttribute("y",(Math.max(e.ty,T+6)+3.2).toFixed(1)); });
+  }
+  return {render:render,xmax:x1};
+}
+
+/* ============================================================
+   The same run, read as the decomposition of section 2: the
+   best mean pass@1 attained so far, how much of it is still
+   held, and how much has been given back.
+      net = G_att(t) - F_unrec(t)
+   ============================================================ */
+function niceTicks(lo,hi){
+  var cand=[1,2,5,10,20,25,50,100],st=cand[cand.length-1],i,t=[],v;
+  for(i=0;i<cand.length;i++){ if((hi-lo)/cand[i]<=5.5){ st=cand[i]; break; } }
+  for(v=Math.ceil(lo/st)*st; v<=hi+1e-9; v+=st) t.push(+v.toFixed(6));
+  return t;
+}
+
+function makeDecompCell(host,arm,p1,gg,ff,x0,x1,y0,y1){
+  var W=320,H=214,L=44,R=W-14,T=16,B=150;
+  var col=arm.k==="standard"?"#123b5d":"#e66a2c";
+  var s=p1.series[arm.k], g=gg.series[arm.k], f=ff?ff.series[arm.k]:null;
+  var base=s[0][1];
+  var cell=document.createElement("div"); cell.className="cell";
+  var hh=document.createElement("h4");
+  var tg=document.createElement("span"); tg.className="cell-tag"; tg.textContent=arm.t;
+  hh.appendChild(tg); cell.appendChild(hh);
+  var svg=el("svg",{"class":"chart",viewBox:"0 0 "+W+" "+H,role:"img"});
+  svg.setAttribute("aria-label",arm.t+": mean pass@1 against the best attained so far, "+
+    "split into attained gain and unrecovered loss");
+  cell.appendChild(svg); host.appendChild(cell);
+
+  function X(v){ return L+(v-x0)/((x1-x0)||1)*(R-L); }
+  function Y(v){ return B-(v-y0)/((y1-y0)||1)*(B-T); }
+
+  niceTicks(y0,y1).forEach(function(v){
+    svg.appendChild(el("line",{x1:L,y1:Y(v).toFixed(1),x2:R,y2:Y(v).toFixed(1),
+      stroke:"#eef0f2","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:L-6,y:(Y(v)+3.5).toFixed(1),"text-anchor":"end",fill:"#8a8f96",
+      "font-size":11,"font-family":MONO}),String(v)));
+  });
+  (p1.xticks||[]).forEach(function(v){
+    if(v<x0-1||v>x1+1) return;
+    svg.appendChild(el("line",{x1:X(v).toFixed(1),y1:B,x2:X(v).toFixed(1),y2:B+4,
+      stroke:"#c9ced3","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:X(v).toFixed(1),y:B+15,"text-anchor":"middle",fill:"#8a8f96",
+      "font-size":11,"font-family":MONO}),v>=1000?(v/1000)+"k":String(v)));
+  });
+  svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
+  svg.appendChild(txt(el("text",{x:(L+R)/2,y:B+27,"text-anchor":"middle",fill:"#8a8f96",
+    "font-size":11}),"training step"));
+
+  /* the two shaded quantities, then the two curves on top of them */
+  var gainA=svg.appendChild(el("path",{d:"",fill:"#2f7a52","fill-opacity":.18,stroke:"none"}));
+  var lossA=svg.appendChild(el("path",{d:"",fill:"#b4402a","fill-opacity":.24,stroke:"none"}));
+  svg.appendChild(el("line",{x1:L,y1:Y(base).toFixed(1),x2:R,y2:Y(base).toFixed(1),
+    stroke:"#c9ced3","stroke-width":1,"stroke-dasharray":"3 3"}));
+  svg.appendChild(txt(el("text",{x:R,y:(Y(base)-4).toFixed(1),"text-anchor":"end",fill:"#a9aeb4",
+    "font-size":10.5,"font-family":MONO}),"pass@1 at step 0"));
+  var peakL=svg.appendChild(el("polyline",{fill:"none",stroke:"#8a8f96","stroke-width":1.4,
+    "stroke-dasharray":"4 3","stroke-linejoin":"round",points:""}));
+  var curL=svg.appendChild(el("polyline",{fill:"none",stroke:col,"stroke-width":2,
+    "stroke-linejoin":"round","stroke-linecap":"round",points:""}));
+  var dot=svg.appendChild(el("circle",{r:3,fill:col,cx:X(s[0][0]),cy:Y(base)}));
+
+  var rg=svg.appendChild(txt(el("text",{x:L,y:B+48,fill:"#5f6368","font-size":12,
+    "font-weight":600,"font-family":MONO}),""));
+  var rf=svg.appendChild(txt(el("text",{x:(L+R)/2,y:B+48,"text-anchor":"middle",fill:"#b4402a",
+    "font-size":12,"font-weight":600,"font-family":MONO}),""));
+  var rn=svg.appendChild(txt(el("text",{x:R,y:B+48,"text-anchor":"end",fill:"#2f7a52","font-size":12,
+    "font-weight":600,"font-family":MONO}),""));
+
+  function render(u){
+    var endX=x0+(x1-x0)*u, i, last=0;
+    var cx=[],cy=[],py=[];
+    for(i=0;i<s.length;i++){
+      if(s[i][0]>endX && i>0) break;
+      cx.push(X(s[i][0])); cy.push(Y(s[i][1])); py.push(Y(base+g[i][1])); last=i;
+    }
+    var pk=[],cu=[],gp=[],lp=[];
+    for(i=0;i<cx.length;i++){
+      pk.push(cx[i].toFixed(1)+","+py[i].toFixed(1));
+      cu.push(cx[i].toFixed(1)+","+cy[i].toFixed(1));
+      gp.push((i?"L":"M")+cx[i].toFixed(1)+" "+py[i].toFixed(1));
+      lp.push((i?"L":"M")+cx[i].toFixed(1)+" "+py[i].toFixed(1));
+    }
+    peakL.setAttribute("points",pk.join(" "));
+    curL.setAttribute("points",cu.join(" "));
+    var yb=Y(base).toFixed(1), held=[];
+    for(i=0;i<cx.length;i++) held.push((i?"L":"M")+cx[i].toFixed(1)+" "+cy[i].toFixed(1));
+    gainA.setAttribute("d",cx.length>1?
+      held.join(" ")+" L"+cx[cx.length-1].toFixed(1)+" "+yb+" L"+cx[0].toFixed(1)+" "+yb+" Z":"");
+    for(i=cx.length-1;i>=0;i--) lp.push("L"+cx[i].toFixed(1)+" "+cy[i].toFixed(1));
+    lossA.setAttribute("d",cx.length>1?lp.join(" ")+" Z":"");
+    dot.setAttribute("cx",cx[cx.length-1].toFixed(1));
+    dot.setAttribute("cy",cy[cy.length-1].toFixed(1));
+    var G=g[last][1], F=f?f[last][1]:(G-(s[last][1]-base)), NET=s[last][1]-base;
+    rg.textContent="gain "+G.toFixed(1);
+    rf.textContent="− lost "+F.toFixed(1);
+    rn.textContent="= net "+(NET>=0?"+":"−")+Math.abs(NET).toFixed(1);
+  }
+  return {render:render,xmax:x1};
+}
+
+function makeDecompPair(host,row){
+  var P={}; row.panels.forEach(function(q){ P[q.title]=q; });
+  var p1=P["Pass@1 (%)"], gg=P["Attained gain (pp)"], ff=P["Unrecovered loss (pp)"];
+  if(!p1||!gg) return [];
+  var arms=[{k:"standard",t:"Standard RL"},{k:"replay",t:"RL with replay"}];
+  var lo=1e9,hi=-1e9,xa=[];
+  arms.forEach(function(a){
+    var s=p1.series[a.k], g=gg.series[a.k]; if(!s||!g) return;
+    var b=s[0][1];
+    for(var i=0;i<s.length;i++){
+      lo=Math.min(lo,s[i][1],b); hi=Math.max(hi,b+g[i][1]); xa.push(s[i][0]);
+    }
+  });
+  if(!xa.length) return [];
+  var x0=Math.min.apply(null,xa), x1=Math.max.apply(null,xa);
+  var pad=(hi-lo)*0.10||1; lo-=pad; hi+=pad;
+  var out=[];
+  arms.forEach(function(a){
+    if(!p1.series[a.k]) return;
+    out.push(makeDecompCell(host,a,p1,gg,ff,x0,x1,lo,hi));
+  });
+  return out;
+}
+
+function mountFigure(rootId,panels,key,row){
+  var root=document.getElementById(rootId); if(!root||!panels) return null;
+  var grid=root.querySelector("[data-"+key+'="grid"]');
+  var slider=root.querySelector("input[type=range]");
+  var stepOut=root.querySelector("[data-"+key+'="step"]');
+  var btn=root.querySelector('[data-act="play"]');
+  var charts=[],xmax=0,mode="passk",curPanels=panels,curRow=row||null;
+  function build(ps,rw){
+    if(ps) curPanels=ps;
+    if(rw) curRow=rw;
+    grid.innerHTML=""; charts=[]; xmax=0;
+    if(mode==="lf" && curRow){
+      grid.className="grid2";
+      charts=makeDecompPair(grid,curRow);
+    }else{
+      /* where a decomposition view exists, the first view carries the
+         pass@k curves only; gain and loss are what the other view is. */
+      var ps2=curPanels;
+      if(curRow){
+        var only=curPanels.filter(function(p){ return p.title.indexOf("Pass@")===0; });
+        if(only.length) ps2=only;
+      }
+      grid.className=ps2.length<=2?"grid2":"grid4";
+      ps2.forEach(function(p){ charts.push(makePanel(grid,p)); });
+    }
+    charts.forEach(function(c){ xmax=Math.max(xmax,c.xmax); });
+  }
+  function draw(u){
+    charts.forEach(function(c){c.render(u);});
+    if(stepOut) stepOut.textContent=Math.round(xmax*u).toLocaleString();
+  }
+  if(root.hasAttribute("data-static")){
+    build(panels); draw(1);
+    return {
+      rebuild:function(ps,rw){ build(ps,rw); draw(1); },
+      setMode:function(m){ mode=m; build(null,null); draw(1); }
+    };
+  }
+
+  var playing=false,raf=null,t0=0,DUR=4500;
+  function stop(){playing=false;setPlay(btn,false);if(raf)cancelAnimationFrame(raf);raf=null;}
+  function frame(now){
+    if(!playing)return;
+    var u=Math.min(1,(now-t0)/DUR);
+    slider.value=Math.round(u*1000); draw(u);
+    if(u>=1){stop();return;}
+    raf=requestAnimationFrame(frame);
+  }
+  function play(){
+    if(reduce){slider.value=1000;draw(1);return;}
+    if(+slider.value>=1000){slider.value=0;}
+    playing=true; setPlay(btn,true);
+    t0=performance.now()-(slider.value/1000)*DUR;
+    raf=requestAnimationFrame(frame);
+  }
+  setPlay(btn,false);
+  build(panels); draw(1); slider.value=1000;
+  slider.addEventListener("input",function(){stop();draw(slider.value/1000);});
+  if(btn) btn.addEventListener("click",function(){ playing?stop():play(); });
+  if(!reduce && window.IntersectionObserver){
+    var seen=false;
+    var io=new IntersectionObserver(function(es){
+      es.forEach(function(e){ if(e.isIntersecting&&!seen){seen=true;io.disconnect();slider.value=0;draw(0);play();} });
+    },{threshold:.3});
+    io.observe(root);
+  }
+  return {
+    rebuild:function(ps,rw){ var u=slider.value/1000; build(ps,rw); draw(u); },
+    setMode:function(m){ mode=m; var u=slider.value/1000; build(null,null); draw(u); }
+  };
+}
+
+if(DATA.rl && DATA.rl.length){
+  mountFigure("p-passk",DATA.rl[0].panels.filter(function(p){
+    return p.title.indexOf("Pass@")===0;
+  }),"passk");
+  var rlCtl=mountFigure("p-rl",DATA.rl[0].panels,"rl",DATA.rl[0]);
+  var rlRoot=document.getElementById("p-rl");
+  if(rlCtl&&rlRoot) rlCtl.setMode("lf");
+}
+if(DATA.cryptarithm) mountFigure("p-crypt",DATA.cryptarithm,"crypt");
+
+/* ============================================================
+   Exogenous vs endogenous drift, side by side. Left: the data
+   itself is swapped out. Right: the data never changes and the
+   policy moves the subset that still produces gradient.
+   ============================================================ */
+(function(){
+  var root=document.getElementById("p-exo"); if(!root) return;
+  var host=root.querySelector("[data-exo]"); if(!host) return;
+  var W=320,H=116,L=14,R=306,TY=22,TH=30;
+
+  function frame(title,sub,aria){
+    var cell=document.createElement("div"); cell.className="cell";
+    var h4=document.createElement("h4"); h4.textContent=title; cell.appendChild(h4);
+    var sb=document.createElement("p"); sb.className="cell-sub"; sb.textContent=sub; cell.appendChild(sb);
+    var svg=el("svg",{"class":"chart",viewBox:"0 0 "+W+" "+H,role:"img"});
+    svg.setAttribute("aria-label",aria);
+    cell.appendChild(svg); host.appendChild(cell);
+    svg.appendChild(el("line",{x1:L,y1:H-22,x2:R,y2:H-22,stroke:"#e6e6e6","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:L,y:H-8,fill:"#a9aeb4","font-size":9.5}),"training →"));
+    return svg;
+  }
+
+  /* --- exogenous: the dataset is swapped out from outside --------------- */
+  var sA=frame("Exogenous curriculum",
+    "A model trained on tasks in sequence, specified by the user.",
+    "Three different task blocks presented one after another, with the current one highlighted.");
+  var FILL=["#b9c6d6","#dcc6b2","#bcd2c2"], blocks=[], gap=7;
+  var bw=(R-L-2*gap)/3, bi;
+  for(bi=0;bi<3;bi++){
+    var bx=L+bi*(bw+gap);
+    sA.appendChild(el("rect",{x:bx.toFixed(1),y:TY,width:bw.toFixed(1),height:TH,rx:3,fill:FILL[bi]}));
+    sA.appendChild(txt(el("text",{x:(bx+bw/2).toFixed(1),y:TY+TH+15,"text-anchor":"middle",
+      fill:"#8a8f96","font-size":9.5,"font-family":MONO}),"task "+(bi+1)));
+    blocks.push(bx);
+  }
+  var markA=sA.appendChild(el("rect",{x:(L-3).toFixed(1),y:TY-4,width:(bw+6).toFixed(1),height:TH+8,
+    rx:4,fill:"none",stroke:"#1d1d1f","stroke-width":1.6}));
+  sA.appendChild(txt(el("text",{x:L,y:TY+TH+34,fill:"#3c4043","font-size":9.5}),
+    "fitting on a user-specified task sequence"));
+
+  /* --- endogenous: one fixed pool, a drifting effective subset ---------- */
+  var sB=frame("Endogenous curriculum",
+    "A fixed training dataset, with prompts drawn i.i.d. at each step.",
+    "One fixed row of prompts with a window of currently useful ones sliding from left to right.");
+  var N=26, tw=(R-L)/N, tb=tw-2.4, tiles=[], ti;
+  for(ti=0;ti<N;ti++){
+    tiles.push(sB.appendChild(el("rect",{x:(L+ti*tw).toFixed(2),y:TY,width:tb.toFixed(2),height:TH,
+      rx:2,fill:"#123b5d","fill-opacity":.13})));
+  }
+  var winN=6, winW=winN*tw;
+  var markB=sB.appendChild(el("rect",{x:(L-3).toFixed(1),y:TY-4,width:(winW+2).toFixed(1),height:TH+8,
+    rx:4,fill:"none",stroke:"#123b5d","stroke-width":1.6}));
+  var capB=sB.appendChild(txt(el("text",{x:L,y:TY+TH+15,"text-anchor":"middle",fill:"#123b5d",
+    "font-size":9.5,"font-family":MONO}),"non-zero advantage"));
+  sB.appendChild(txt(el("text",{x:L,y:TY+TH+34,fill:"#3c4043","font-size":9.5}),
+    "prompts receiving a training signal are policy-dependent"));
+
+  function setU(u){
+    var k=Math.min(2,Math.floor(u*3));
+    markA.setAttribute("x",(blocks[k]-3).toFixed(1));
+    var wx=L-1+u*(R-L-winW+2);
+    markB.setAttribute("x",wx.toFixed(1));
+    var cx=Math.max(L+54,Math.min(R-54,wx+winW/2));
+    capB.setAttribute("x",cx.toFixed(1));
+    for(var i=0;i<N;i++){
+      var c=L+i*tw+tb/2;
+      tiles[i].setAttribute("fill-opacity",(c>=wx&&c<=wx+winW)?.85:.13);
+    }
+  }
+  mountPlayer(root,4200,setU);
+})();
+
+/* ============================================================
+   Prompt-level traces from the paper's qualitative examples
+   (Figure 19): estimated pass@1 for one test prompt.
+   ============================================================ */
+var QUAL=[];
+try{ QUAL=JSON.parse(document.getElementById("qualdata").textContent); }catch(e){ QUAL=[]; }
+
+function observeAnims(root){
+  if(!root) return;
+  var an=[].slice.call(root.querySelectorAll("animate"));
+  if(!an.length) return;
+  function go(){
+    an.forEach(function(a){
+      try{ a.beginElement(); }
+      catch(e){ var t=a.parentNode; if(t){ t.removeAttribute("stroke-dasharray"); t.removeAttribute("stroke-dashoffset"); } }
+    });
+  }
+  if(reduce || !window.IntersectionObserver){ go(); return; }
+  var seen=false;
+  var io=new IntersectionObserver(function(es){ es.forEach(function(e){
+    if(e.isIntersecting&&!seen){ seen=true; io.disconnect(); go(); }
+  }); },{threshold:.25});
+  io.observe(root);
+}
+
+function traceCell(host,spec,opts){
+  opts=opts||{};
+  var keys=opts.keys||["standard","replay"];
+  var W=320,H=opts.H||166,L=44,R=W-8,T=10,B=H-32;
+  var cell=document.createElement("div"); cell.className="cell trace";
+  var h=document.createElement("h4");
+  if(opts.tag){ var tg=document.createElement("span"); tg.className="cell-tag"; tg.textContent=opts.tag; h.appendChild(tg); }
+  h.appendChild(document.createTextNode(spec.title));
+  if(!opts.subInChart){
+    var sb=document.createElement("span"); sb.className="cell-sub"; sb.textContent="\u00a0 "+spec.sub;
+    h.appendChild(sb);
+  }
+  cell.appendChild(h);
+  var svg=el("svg",{class:"chart",viewBox:"0 0 "+W+" "+H,role:"img"});
+  svg.setAttribute("aria-label",spec.title+" — "+spec.sub);
+  cell.appendChild(svg); host.appendChild(cell);
+
+  var xs=(spec.series.standard||spec.series.replay).map(function(p){return p[0];});
+  var x0=Math.min.apply(null,xs), x1=Math.max.apply(null,xs);
+  function X(v){ return L+(v-x0)/((x1-x0)||1)*(R-L); }
+  function Y(v){ return B-(v/100)*(B-T); }
+
+  [0,50,100].forEach(function(v){
+    svg.appendChild(el("line",{x1:L,y1:Y(v),x2:R,y2:Y(v),stroke:"#eef0f2","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:L-6,y:Y(v)+3.5,"text-anchor":"end",fill:"#8a8f96",
+      "font-size":11,"font-family":MONO}),String(v)));
+  });
+  (spec.xticks||[]).forEach(function(v){
+    if(v<x0-1||v>x1+1) return;
+    svg.appendChild(el("line",{x1:X(v),y1:B,x2:X(v),y2:B+4,stroke:"#c9ced3","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:X(v),y:B+15,"text-anchor":"middle",fill:"#8a8f96",
+      "font-size":11,"font-family":MONO}),v>=1000?(v/1000)+"k":String(v)));
+  });
+  svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
+  svg.appendChild(txt(el("text",{x:(L+R)/2,y:H-4,"text-anchor":"middle",fill:"#8a8f96",
+    "font-size":11}),"training step t"));
+  var yl=txt(el("text",{x:L-34,y:(T+B)/2,fill:"#8a8f96","font-size":11,"text-anchor":"middle"}),"pass@1 (%)");
+  yl.setAttribute("transform","rotate(-90 "+(L-34)+" "+((T+B)/2)+")");
+  svg.appendChild(yl);
+  if(opts.subInChart){
+    svg.appendChild(txt(el("text",{x:L+4,y:B-7,"text-anchor":"start",fill:"#8a8f96","font-size":11,
+      stroke:"#fff","stroke-width":3,"paint-order":"stroke","stroke-linejoin":"round"}),spec.sub));
+  }
+
+  keys.forEach(function(k){
+    var s=spec.series[k]; if(!s) return;
+    var col=k==="standard"?"#123b5d":"#e66a2c";
+    var pts=s.map(function(p){return X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1);}).join(" ");
+    var pl=el("polyline",{fill:"none",stroke:col,"stroke-width":1.7,
+      "stroke-linejoin":"round","stroke-linecap":"round",points:pts});
+    svg.appendChild(pl);
+    if(!reduce && pl.getTotalLength){
+      var len=0; try{ len=pl.getTotalLength(); }catch(e){ len=0; }
+      if(len){
+        pl.setAttribute("stroke-dasharray",len.toFixed(1));
+        pl.setAttribute("stroke-dashoffset",len.toFixed(1));
+        pl.appendChild(el("animate",{attributeName:"stroke-dashoffset",from:len.toFixed(1),to:0,
+          dur:"2.4s",begin:"indefinite",fill:"freeze"}));
+      }
+    }
+  });
+  return cell;
+}
+
+(function(){
+  var two=document.querySelector("[data-two]");
+  if(two && QUAL.length>=3){
+    traceCell(two,QUAL[2],{keys:["standard"],H:166,subInChart:true,
+      tag:"(1) Oscillation"});
+    traceCell(two,QUAL[0],{keys:["standard"],H:166,subInChart:true,
+      tag:"(2) Unrecovered loss"});
+    observeAnims(document.getElementById("p-two"));
+  }
+  var qg=document.querySelector("[data-qual]");
+  if(qg && QUAL.length>=6){
+    [QUAL[3],QUAL[4],QUAL[5]].forEach(function(q){
+      traceCell(qg,q,{keys:["standard","replay"],H:184});
+    });
+    observeAnims(document.getElementById("p-qual"));
+  }
+})();
+
+/* ============================================================
+   Total variation on two real test prompts (Figure 19): one
+   that improves monotonically, one that oscillates. Every
+   checkpoint-to-checkpoint step is drawn and accumulated.
+   ============================================================ */
+var DECOMP_SET=null;
+(function(){
+  var root=document.getElementById("p-decomp"); if(!root) return;
+  var host=root.querySelector("[data-stab]"); if(!host||QUAL.length<6) return;
+  var UP="#2f7a52", DN="#b4402a";
+  var CASES=[
+    {q:QUAL[4],tag:"Monotonic improvement",
+     note:"Learned once and never lost"},
+    {q:QUAL[5],tag:"Learning–forgetting oscillation",
+     note:"Learned and lost repeatedly"}
+  ];
+  var cells=[];
+  CASES.forEach(function(C){
+    var s=C.q.series.standard; if(!s||s.length<3) return;
+    var cell=document.createElement("div"); cell.className="cell trace";
+    var h4=document.createElement("h4");
+    var tg=document.createElement("span"); tg.className="cell-tag"; tg.textContent=C.tag; h4.appendChild(tg);
+    var sb=document.createElement("span"); sb.className="cell-sub";
+    sb.textContent="one test prompt"; h4.appendChild(sb);
+    var nt=document.createElement("span"); nt.className="cell-note";
+    nt.textContent=C.note; h4.appendChild(nt);
+    cell.appendChild(h4);
+
+    var W=320,H=182,L=46,R=312,T=14,B=128;
+    var svg=el("svg",{"class":"chart",viewBox:"0 0 "+W+" "+H,role:"img"});
+    svg.setAttribute("aria-label",C.tag+" — "+C.note);
+    var xs=s.map(function(p){return p[0];});
+    var x0=Math.min.apply(null,xs), x1=Math.max.apply(null,xs);
+    function X(v){ return L+(v-x0)/((x1-x0)||1)*(R-L); }
+    function Y(v){ return B-(v/100)*(B-T); }
+    [0,50,100].forEach(function(v){
+      svg.appendChild(el("line",{x1:L,y1:Y(v),x2:R,y2:Y(v),stroke:"#eef0f2","stroke-width":1}));
+      svg.appendChild(txt(el("text",{x:L-6,y:Y(v)+3.5,"text-anchor":"end",fill:"#8a8f96",
+        "font-size":11,"font-family":MONO}),String(v)));
+    });
+    (C.q.xticks||[]).forEach(function(v){
+      if(v<x0-1||v>x1+1) return;
+      svg.appendChild(el("line",{x1:X(v),y1:B,x2:X(v),y2:B+4,stroke:"#c9ced3","stroke-width":1}));
+      svg.appendChild(txt(el("text",{x:X(v),y:B+15,"text-anchor":"middle",fill:"#8a8f96",
+        "font-size":11,"font-family":MONO}),v>=1000?(v/1000)+"k":String(v)));
+    });
+    svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:(L+R)/2,y:B+30,"text-anchor":"middle",fill:"#8a8f96",
+      "font-size":11}),"training step t"));
+    var yl=txt(el("text",{x:L-34,y:(T+B)/2,fill:"#8a8f96","font-size":11,"text-anchor":"middle"}),"pass@1 (%)");
+    yl.setAttribute("transform","rotate(-90 "+(L-34)+" "+((T+B)/2)+")");
+    svg.appendChild(yl);
+
+    var segs=[],cum=[],run=0,i,d;
+    for(i=1;i<s.length;i++){
+      d=s[i][1]-s[i-1][1]; run+=Math.abs(d);
+      var ln=el("line",{x1:X(s[i-1][0]).toFixed(1),y1:Y(s[i-1][1]).toFixed(1),
+        x2:X(s[i][0]).toFixed(1),y2:Y(s[i][1]).toFixed(1),
+        stroke:d<0?DN:UP,"stroke-width":1.8,"stroke-linecap":"round",opacity:0});
+      svg.appendChild(ln); segs.push(ln); cum.push(run/100);
+    }
+    var dot=el("circle",{r:2.8,fill:"#1d1d1f",cx:X(s[0][0]).toFixed(1),cy:Y(s[0][1]).toFixed(1),opacity:0});
+    svg.appendChild(dot);
+    var net=Math.abs(s[s.length-1][1]-s[0][1])/100;
+    var vlab=txt(el("text",{x:L,y:H-5,fill:"#1d1d1f","font-size":13.5,"font-weight":600,
+      "font-family":MONO}),"V(q) = 0.00");
+    svg.appendChild(vlab);
+    svg.appendChild(txt(el("text",{x:R,y:H-5,"text-anchor":"end",fill:"#8a8f96","font-size":11,
+      "font-family":MONO}),"|m(q,T) − m(q,0)| = "+net.toFixed(2)));
+    cell.appendChild(svg); host.appendChild(cell);
+    cells.push({segs:segs,cum:cum,vlab:vlab,dot:dot,s:s,X:X,Y:Y});
+  });
+  if(!cells.length) return;
+
+  function setU(u){
+    if(DECOMP_SET) DECOMP_SET(u);
+    cells.forEach(function(c){
+      var n=c.segs.length, k=Math.floor(u*n), p;
+      if(k>n) k=n;
+      for(var i=0;i<n;i++) c.segs[i].setAttribute("opacity",i<k?1:0);
+      c.vlab.textContent="V(q) = "+(k?c.cum[k-1]:0).toFixed(2);
+      p=c.s[k]; if(!p) p=c.s[c.s.length-1];
+      c.dot.setAttribute("cx",c.X(p[0]).toFixed(1));
+      c.dot.setAttribute("cy",c.Y(p[1]).toFixed(1));
+      c.dot.setAttribute("opacity",u>0?1:0);
+    });
+  }
+  mountPlayer(root,3000,setU);
+})();
+
+/* ============================================================
+   Gain / loss decomposition on a single prompt, on a schematic
+   trace and on a real one from the paper's qualitative examples
+   ============================================================ */
+(function(){
+  var panel=document.getElementById("p-decomp"); if(!panel) return;
+  var svg=panel.querySelector("[data-decomp]");
+
+  var SETS=[{
+    name:"Schematic",
+    sub:"A prompt whose success probability is repeatedly learned and unlearned.",
+    M:[0.08,0.08,0.21,0.34,0.30,0.46,0.58,0.52,0.67,0.74,0.61,0.70,0.81,0.66,0.55,0.69,0.78,0.72,0.58,0.64,0.75,0.70,0.52,0.61,0.68,0.57,0.49]
+  }];
+
+  var L=56,R=350,TOP=12,BOT=168;
+  function Y(v){ return BOT-v*(BOT-TOP); }
+  var M=SETS[0].M, T=M.length-1, peak=[];
+  function X(i){ return L+(i/(T||1))*(R-L); }
+
+  [0,0.25,0.5,0.75,1].forEach(function(v){
+    svg.appendChild(el("line",{x1:L,y1:Y(v),x2:R,y2:Y(v),stroke:"#eef0f2","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:L-8,y:Y(v)+3.5,"text-anchor":"end",fill:"#8a8f96",
+      "font-size":11,"font-family":MONO}),v.toFixed(2)));
+  });
+  var base=el("line",{x1:L,y1:Y(0),x2:R,y2:Y(0),stroke:"#c9ced3","stroke-width":1,"stroke-dasharray":"2 4"});
+  svg.appendChild(base);
+  svg.appendChild(txt(el("text",{x:13,y:(TOP+BOT)/2,"text-anchor":"middle","font-size":11,
+    fill:"#8a8f96",transform:"rotate(-90 13 "+((TOP+BOT)/2)+")"}),"pass@1"));
+  svg.appendChild(txt(el("text",{x:R,y:BOT+20,"text-anchor":"end",fill:"#8a8f96","font-size":11,
+    "font-family":MONO}),"evaluation checkpoint"));
+
+  var bandG=el("rect",{fill:"#2f7a52","fill-opacity":.22,x:0,y:0,width:0,height:0});
+  var bandF=el("rect",{fill:"#b4402a","fill-opacity":.22,x:0,y:0,width:0,height:0});
+  svg.appendChild(bandG); svg.appendChild(bandF);
+  var pk=el("polyline",{fill:"none",stroke:"#8a8f96","stroke-width":1.4,"stroke-dasharray":"4 3",points:""});
+  var ml=el("polyline",{fill:"none",stroke:"#123b5d","stroke-width":2.2,"stroke-linejoin":"round",points:""});
+  svg.appendChild(pk); svg.appendChild(ml);
+  var cur=el("line",{y1:TOP,y2:BOT,stroke:"#1d1d1f","stroke-width":1,"stroke-opacity":.28});
+  svg.appendChild(cur);
+  var dn=el("circle",{r:4,fill:"#123b5d"}), dp=el("circle",{r:3,fill:"#8a8f96"});
+  svg.appendChild(dn); svg.appendChild(dp);
+  var lblG=el("text",{"text-anchor":"middle","font-size":11,"font-weight":600,fill:"#2f7a52"});
+  var lblF=el("text",{"text-anchor":"middle","font-size":11,"font-weight":600,fill:"#b4402a"});
+  svg.appendChild(lblG); svg.appendChild(lblF);
+
+  var slider=document.getElementById("decomp-t");   /* optional */
+  var out={};
+  Array.prototype.forEach.call(panel.querySelectorAll("[data-d]"),function(n){ out[n.getAttribute("data-d")]=n; });
+
+  function draw(k){
+    if(k>T) k=T;
+    var pm=[],pp=[];
+    for(var i=0;i<=k;i++){
+      pm.push(X(i).toFixed(1)+","+Y(M[i]).toFixed(1));
+      pp.push(X(i).toFixed(1)+","+Y(peak[i]).toFixed(1));
+      if(i<k) pp.push(X(i+1).toFixed(1)+","+Y(peak[i]).toFixed(1));
+    }
+    ml.setAttribute("points",pm.join(" ")); pk.setAttribute("points",pp.join(" "));
+    var x=X(k), g=peak[k]-M[0], f=peak[k]-M[k], bw=12, flip=x>R-76;
+    var x1=flip?x-10-2*bw:x+6, x2=flip?x-6-bw:x+10+bw;
+    bandG.setAttribute("x",x1); bandG.setAttribute("width",bw);
+    bandG.setAttribute("y",Y(peak[k])); bandG.setAttribute("height",Math.max(0,Y(M[0])-Y(peak[k])));
+    bandF.setAttribute("x",x2); bandF.setAttribute("width",bw);
+    bandF.setAttribute("y",Y(peak[k])); bandF.setAttribute("height",Math.max(0,Y(M[k])-Y(peak[k])));
+    cur.setAttribute("x1",x); cur.setAttribute("x2",x);
+    dn.setAttribute("cx",x); dn.setAttribute("cy",Y(M[k]));
+    dp.setAttribute("cx",x); dp.setAttribute("cy",Y(peak[k]));
+    lblG.setAttribute("x",x1+bw/2); lblG.setAttribute("y",Y(peak[k])-6);
+    lblG.textContent="gain "+g.toFixed(2);
+    lblF.setAttribute("x",x2+bw/2); lblF.setAttribute("y",Math.min(BOT+14,Y(M[k])+13));
+    lblF.textContent="loss "+f.toFixed(2);
+    if(out.gain) out.gain.textContent=g.toFixed(2);
+    if(out.loss) out.loss.textContent=f.toFixed(2);
+    if(out.net) out.net.textContent=(g-f>=0?"+":"−")+Math.abs(g-f).toFixed(2);
+    if(out.t) out.t.textContent=k;
+  }
+
+  var iv=null;
+  function stop(){ if(iv){ clearInterval(iv); iv=null; } }
+  function run(){
+    stop();
+    if(reduce){ if(slider) slider.value=T; draw(T); return; }
+    var k=0; if(slider) slider.value=0; draw(0);
+    iv=setInterval(function(){
+      k++; if(slider) slider.value=k; draw(k);
+      if(k>=T) stop();
+    },Math.max(45,Math.round(2000/(T||1))));
+  }
+
+  function load(i){
+    var S=SETS[i];
+    M=S.M; T=M.length-1; peak=[];
+    var best=0;
+    for(var j=0;j<M.length;j++){ best=Math.max(best,M[j]); peak.push(best); }
+    base.setAttribute("y1",Y(M[0])); base.setAttribute("y2",Y(M[0]));
+    if(slider){ slider.max=T; slider.value=T; }
+    if(out.tag) out.tag.textContent=S.name;
+    if(out.sub) out.sub.textContent="\u00a0 "+S.sub;
+    draw(T);
+  }
+
+  Array.prototype.forEach.call(panel.querySelectorAll('[data-dec="set"]'),function(b){
+    var i=+b.getAttribute("data-set");
+    if(i>=SETS.length){ b.style.display="none"; return; }
+    b.addEventListener("click",function(){
+      Array.prototype.forEach.call(panel.querySelectorAll('[data-dec="set"]'),function(o){
+        o.setAttribute("aria-pressed",o===b?"true":"false");
+      });
+      load(i); run();
+    });
+  });
+
+  if(slider) slider.addEventListener("input",function(){ stop(); draw(+slider.value); });
+  load(0);
+  DECOMP_SET=function(u){ draw(Math.round(u*T)); };
+  if(reduce) draw(T);
+})();
+
+/* ============================================================
+   Where the SFT data comes from. Every tile is a rollout with
+   positive advantage sampled from a standard RL (GRPO) run.
+   Ordered SFT replays them in generation order; Shuffled SFT
+   holds the same tiles, permuted.
+   ============================================================ */
+(function(){
+  var panel=document.getElementById("p-orders"); if(!panel) return;
+  var svg=panel.querySelector("svg[data-orders]"); if(!svg) return;
+  var btn=panel.querySelector('[data-act="replay"]');
+
+  var S=28,G=6;
+  var LX=86,RX=630,W=RX-LX;
+  var colw=W/S, cw=Math.min(14,colw-3.6), ch=4.2, cg=1.6;
+  var SB=52, ST=SB-G*ch-(G-1)*cg;
+  var R1=92, R2=140, TH=17;
+
+  var seed=20260117;
+  function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+
+  var pos=[],N=0;
+  for(var s=0;s<S;s++){ var n=(rnd()<0.15)?0:1+Math.floor(rnd()*3); pos.push(n); N+=n; }
+
+  var tw=W/N, bw=Math.max(3,tw-1.3);
+  function shade(st){ return (0.30+0.70*(st/(S-1))).toFixed(3); }
+
+  var anim=[];
+  function add(node,t0,op){ node.setAttribute("opacity",0); anim.push({n:node,t:t0,o:op===undefined?1:op}); return node; }
+  function lab(x,y,t,o){
+    return svg.appendChild(txt(el("text",{x:x,y:y,fill:o?"#8a8f96":"#1d1d1f",
+      "font-size":o?10.5:12,"font-weight":o?400:600}),t));
+  }
+
+  /* --- the RL run ------------------------------------------------------- */
+  add(lab(0,ST+13,"Standard RL"),0);
+  add(lab(0,ST+27,"GRPO rollouts",1),0);
+
+  var tiles=[];
+  for(var s2=0;s2<S;s2++){
+    var cx=LX+colw*s2+colw/2;
+    for(var j=0;j<G;j++){
+      var keep=j<pos[s2], y=SB-(j+1)*ch-j*cg;
+      var c=el("rect",{x:(cx-cw/2).toFixed(2),y:y.toFixed(2),width:cw.toFixed(2),height:ch,rx:1,
+        fill:keep?"#123b5d":"#e7eaed","fill-opacity":keep?shade(s2):1});
+      add(svg.appendChild(c),0.30*(s2/(S-1)));
+      if(keep) tiles.push({step:s2,cx:cx});
+    }
+  }
+  add(svg.appendChild(el("line",{x1:LX,y1:SB+6,x2:RX,y2:SB+6,stroke:"#e6e6e6","stroke-width":1})),0);
+  add(svg.appendChild(txt(el("text",{x:LX,y:SB+19,fill:"#8a8f96","font-size":10.5}),"RL step →")),0);
+
+  /* --- collected, in the order RL made them ----------------------------- */
+  add(lab(0,R1+10,"Ordered SFT"),0.34);
+  add(lab(0,R1+24,"RL order",1),0.34);
+  var perm=[]; for(var i0=0;i0<N;i0++) perm.push(i0);
+  for(var j2=perm.length-1;j2>0;j2--){
+    var r=Math.floor(rnd()*(j2+1)), t0=perm[j2]; perm[j2]=perm[r]; perm[r]=t0;
+  }
+  tiles.forEach(function(tl,i){
+    var tx=LX+i*tw+bw/2, at=0.34+0.26*(N>1?i/(N-1):0);
+    add(svg.appendChild(el("path",{d:"M"+tl.cx.toFixed(1)+" "+(SB+2)+" C "+tl.cx.toFixed(1)+" "+(SB+26)+
+      " "+tx.toFixed(1)+" "+(R1-28)+" "+tx.toFixed(1)+" "+(R1-2),
+      fill:"none",stroke:"#4c5b8a","stroke-width":.7})),at,.26);
+    add(svg.appendChild(el("rect",{x:(LX+i*tw).toFixed(2),y:R1,width:bw.toFixed(2),height:TH,rx:2,
+      fill:"#4c5b8a","fill-opacity":shade(tl.step)})),at);
+  });
+
+  /* --- the same tiles, permuted ----------------------------------------- */
+  add(svg.appendChild(txt(el("text",{x:(LX+RX)/2,y:R1+TH+24,"text-anchor":"middle",fill:"#8a8f96",
+    "font-size":10.5}),"↓  randomly permuted — removing the curriculum")),0.64);
+  add(lab(0,R2+10,"Shuffled SFT"),0.70);
+  add(lab(0,R2+24,"permuted",1),0.70);
+  tiles.forEach(function(tl,i){
+    var at=0.70+0.28*(N>1?i/(N-1):0);
+    add(svg.appendChild(el("rect",{x:(LX+perm[i]*tw).toFixed(2),y:R2,width:bw.toFixed(2),height:TH,rx:2,
+      fill:"#4c5b8a","fill-opacity":shade(tl.step)})),at);
+  });
+
+  add(svg.appendChild(el("line",{x1:LX,y1:R2+TH+6,x2:RX,y2:R2+TH+6,stroke:"#e6e6e6","stroke-width":1})),0.70);
+  add(svg.appendChild(txt(el("text",{x:LX,y:R2+TH+19,fill:"#8a8f96","font-size":10.5}),"SFT step \u2192")),0.70);
+
+  /* --- the shading key, on the same line --------------------------------- */
+  var fy=R2+TH+21;
+  var kx=RX-158;
+  add(svg.appendChild(txt(el("text",{x:kx-7,y:fy+2,"text-anchor":"end",fill:"#8a8f96","font-size":10.5}),"early")),0);
+  for(var g2=0;g2<16;g2++){
+    add(svg.appendChild(el("rect",{x:(kx+g2*5).toFixed(1),y:fy-8,width:4.4,height:10,rx:1,
+      fill:"#4c5b8a","fill-opacity":(0.30+0.70*(g2/15)).toFixed(3)})),0);
+  }
+  add(svg.appendChild(txt(el("text",{x:kx+86,y:fy+2,fill:"#8a8f96","font-size":10.5}),"late")),0);
+
+  function setU(u){
+    for(var i=0;i<anim.length;i++){
+      var a=anim[i], k=(u-a.t)/0.05;
+      a.n.setAttribute("opacity",(a.o*(k<=0?0:(k>=1?1:k))).toFixed(3));
+    }
+  }
+  mountPlayer(panel,4600,setU);
+})();
+
+/* ============================================================
+   Ordered vs Shuffled SFT over the single epoch (Qwen2.5-3B on
+   Math): mean pass@1 against the best attained so far, so the
+   band between them is the unrecovered loss. Curves read out of
+   the paper's running-peak figure.
+   ============================================================ */
+(function(){
+  var root=document.getElementById("p-sft"); if(!root) return;
+  var svg=root.querySelector("svg[data-sftd]"); if(!svg) return;
+  var BASE=15.5;
+  var G={
+    ordered:[[0,0],[107,7.85],[214,8.93],[322,10.48],[429,11.96],[536,12.74],[643,13.41],[750,13.95],[858,14.67],[965,15.16],[1072,15.61]],
+    shuffled:[[0,0],[107,10.25],[214,10.90],[322,11.69],[429,12.27],[536,12.72],[643,13.07],[750,13.36],[858,13.66],[965,13.97],[1072,14.29]]
+  };
+  var F={
+    ordered:[[0,0],[107,1.33],[214,1.87],[322,2.51],[429,3.51],[536,5.23],[643,5.99],[750,6.39],[858,6.24],[965,6.95],[1072,7.82]],
+    shuffled:[[0,0],[107,1.28],[214,1.88],[322,2.30],[429,2.74],[536,2.87],[643,3.31],[750,3.51],[858,3.82],[965,3.84],[1072,4.03]]
+  };
+  var ARM=[{k:"ordered",t:"Ordered SFT",c:"#4c5b8a"},
+           {k:"shuffled",t:"Shuffled SFT",c:"#e39a32"}];
+  var P={},lo=1e9,hi=-1e9;
+  ARM.forEach(function(a){
+    P[a.k]=G[a.k].map(function(p,i){ return [p[0],BASE+p[1]-F[a.k][i][1]]; });
+    P[a.k].forEach(function(p){ lo=Math.min(lo,p[1],BASE); });
+    G[a.k].forEach(function(p){ hi=Math.max(hi,BASE+p[1]); });
+  });
+  var pad=(hi-lo)*0.10||1; lo-=pad; hi+=pad;
+
+  var L=52,R=266,T=14,B=170;
+  var x0=0,x1=G.ordered[G.ordered.length-1][0];
+  function X(v){ return L+(v-x0)/((x1-x0)||1)*(R-L); }
+  function Y(v){ return B-(v-lo)/((hi-lo)||1)*(B-T); }
+
+  niceTicks(lo,hi).forEach(function(v){
+    svg.appendChild(el("line",{x1:L,y1:Y(v).toFixed(1),x2:R,y2:Y(v).toFixed(1),
+      stroke:"#eef0f2","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:L-6,y:(Y(v)+3.5).toFixed(1),"text-anchor":"end",
+      fill:"#8a8f96","font-size":11,"font-family":MONO}),String(v)));
+  });
+  [0,500,1000].forEach(function(v){
+    svg.appendChild(el("line",{x1:X(v).toFixed(1),y1:B,x2:X(v).toFixed(1),y2:B+4,
+      stroke:"#c9ced3","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:X(v).toFixed(1),y:B+15,"text-anchor":"middle",
+      fill:"#8a8f96","font-size":11,"font-family":MONO}),v>=1000?(v/1000)+"k":String(v)));
+  });
+  svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
+  svg.appendChild(txt(el("text",{x:(L+R)/2,y:B+28,"text-anchor":"middle",fill:"#8a8f96",
+    "font-size":11}),"gradient steps"));
+  svg.appendChild(el("line",{x1:L,y1:Y(BASE).toFixed(1),x2:318,y2:Y(BASE).toFixed(1),
+    stroke:"#c9ced3","stroke-width":1,"stroke-dasharray":"3 3"}));
+
+  svg.appendChild(el("line",{x1:275,y1:T,x2:275,y2:Y(BASE).toFixed(1),
+    stroke:"#eef0f2","stroke-width":1}));
+  svg.appendChild(txt(el("text",{x:298,y:B+15,"text-anchor":"middle",fill:"#8a8f96",
+    "font-size":11,"font-family":MONO}),"final"));
+
+  /* what each mark means, so the dashed line reads on its own */
+  [["mean pass@1","solid"],["best attained so far","dash"],["gain = net + lost","bar"]]
+  .forEach(function(r,i){
+    var y=22+i*13;
+    if(r[1]==="bar"){
+      svg.appendChild(el("rect",{x:62,y:y-9,width:8,height:4,fill:"#b4402a","fill-opacity":.35}));
+      svg.appendChild(el("rect",{x:62,y:y-5,width:8,height:6,fill:"#2f7a52","fill-opacity":.3}));
+      svg.appendChild(el("rect",{x:62,y:y-9,width:8,height:10,fill:"none",stroke:"#9aa0a6",
+        "stroke-width":1,"stroke-opacity":.7}));
+    } else svg.appendChild(el("line",{x1:58,y1:(y-3.5),x2:73,y2:(y-3.5),stroke:"#9aa0a6",
+      "stroke-width":r[1]==="dash"?1.3:2,"stroke-linecap":"round",
+      "stroke-dasharray":r[1]==="dash"?"4 3":"none"}));
+    svg.appendChild(txt(el("text",{x:79,y:y,fill:"#8a8f96","font-size":10.5}),r[0]));
+  });
+
+  /* the two bars in the right-hand gutter: each stands on the step-0 line,
+     its full height is the attained gain, split into what is still held
+     (green) and what was lost (red) */
+  var art=ARM.map(function(a,i){
+    var peak=svg.appendChild(el("polyline",{fill:"none",stroke:a.c,"stroke-width":1.3,
+      "stroke-dasharray":"4 3","stroke-opacity":.75,"stroke-linejoin":"round",points:""}));
+    var cur=svg.appendChild(el("polyline",{fill:"none",stroke:a.c,"stroke-width":2,
+      "stroke-linejoin":"round","stroke-linecap":"round",points:""}));
+    var dot=svg.appendChild(el("circle",{r:3,fill:a.c,cx:X(0),cy:Y(BASE)}));
+    var y=B+(i?63:46);
+    svg.appendChild(el("rect",{x:L,y:y-8,width:8,height:8,rx:1.5,fill:a.c}));
+    var rg=svg.appendChild(txt(el("text",{x:L+16,y:y,fill:"#3c4043","font-size":12,
+      "font-weight":600,"font-family":MONO}),""));
+    var rf=svg.appendChild(txt(el("text",{x:L+88,y:y,fill:"#b4402a","font-size":12,
+      "font-weight":600,"font-family":MONO}),""));
+    var rn=svg.appendChild(txt(el("text",{x:L+172,y:y,fill:"#2f7a52","font-size":12,
+      "font-weight":600,"font-family":MONO}),""));
+    return {a:a,peak:peak,cur:cur,dot:dot,rg:rg,rf:rf,rn:rn};
+  });
+
+  var BW=12,GAP=7,GX=283;
+  art.forEach(function(o){
+    o.held=svg.appendChild(el("rect",{fill:"#2f7a52","fill-opacity":.22,x:0,y:0,width:BW,height:0}));
+    o.lost=svg.appendChild(el("rect",{fill:"#b4402a","fill-opacity":.46,x:0,y:0,width:BW,height:0}));
+    o.rim =svg.appendChild(el("rect",{fill:"none",stroke:o.a.c,"stroke-width":1,
+      "stroke-opacity":.55,x:0,y:0,width:BW,height:0}));
+  });
+
+  function render(u){
+    var endX=x0+(x1-x0)*u, cxE=X(x0);
+    var st=art.map(function(o){
+      var s=P[o.a.k], g=G[o.a.k], f=F[o.a.k];
+      var cx=[],cy=[],py=[],i,last=0;
+      for(i=0;i<s.length;i++){
+        if(s[i][0]>endX && i>0) break;
+        cx.push(X(s[i][0])); cy.push(Y(s[i][1])); py.push(Y(BASE+g[i][1])); last=i;
+      }
+      var pk=[],cu=[];
+      for(i=0;i<cx.length;i++){
+        pk.push(cx[i].toFixed(1)+","+py[i].toFixed(1));
+        cu.push(cx[i].toFixed(1)+","+cy[i].toFixed(1));
+      }
+      o.peak.setAttribute("points",pk.join(" "));
+      o.cur.setAttribute("points",cu.join(" "));
+      o.dot.setAttribute("cx",cx[cx.length-1].toFixed(1));
+      o.dot.setAttribute("cy",cy[cy.length-1].toFixed(1));
+      var NET=s[last][1]-BASE;
+      o.rg.textContent="gain "+g[last][1].toFixed(1);
+      o.rf.textContent="− lost "+f[last][1].toFixed(1);
+      o.rn.textContent="= net "+(NET>=0?"+":"−")+Math.abs(NET).toFixed(1);
+      cxE=Math.max(cxE,cx[cx.length-1]);
+      return {o:o,yc:cy[cy.length-1],yp:py[py.length-1]};
+    });
+    /* the pair rides the leading edge of the curves, then eases into the
+       gutter over the last stretch so it ends parked on the right */
+    var lead=cxE+8, s=u<=.84?0:(u-.84)/.16;
+    s=s*s*(3-2*s);
+    var gx=lead+(GX-lead)*s;
+    var yb=Y(BASE);
+    st.forEach(function(q,i){
+      var x=gx+i*(BW+GAP), o=q.o;
+      o.held.setAttribute("x",x.toFixed(1)); o.held.setAttribute("y",q.yc.toFixed(1));
+      o.held.setAttribute("height",Math.max(0,yb-q.yc).toFixed(1));
+      o.lost.setAttribute("x",x.toFixed(1)); o.lost.setAttribute("y",q.yp.toFixed(1));
+      o.lost.setAttribute("height",Math.max(0,q.yc-q.yp).toFixed(1));
+      o.rim.setAttribute("x",x.toFixed(1)); o.rim.setAttribute("y",q.yp.toFixed(1));
+      o.rim.setAttribute("height",Math.max(0,yb-q.yp).toFixed(1));
+    });
+  }
+  mountPlayer(root,3600,render);
+})();
+
+/* ============================================================
+   Loss on old vs new rollouts during SFT (Figure 3). Both
+   arrangements fit the current batch equally well; only the
+   ordered stream loses its fit to the batches already seen.
+   ============================================================ */
+(function(){
+  var root=document.getElementById("p-oldnew"); if(!root) return;
+  var host=root.querySelector("[data-oldnew]"); if(!host) return;
+  var OLN=[{"model":"Old data","xticks":[0.0,25.0,50.0],"yticks":[0.4,0.6],"series":{"ordered":[[6.0,0.53376],[13.0,0.6347],[20.0,0.56234],[26.0001,0.51772],[32.0001,0.49644],[39.0001,0.49852],[46.0001,0.50763],[52.0002,0.49204],[58.0002,0.54378],[65.0002,0.52849]],"shuffled":[[6.0,0.60192],[13.0,0.68989],[20.0,0.60098],[26.0001,0.54003],[32.0001,0.48897],[39.0001,0.44605],[46.0001,0.40466],[52.0002,0.37175],[58.0002,0.34224],[65.0002,0.32027]]}},{"model":"New data","xticks":[0.0,25.0,50.0],"yticks":[0.0,0.5,1.0],"series":{"ordered":[[6.0001,1.19428],[13.0001,0.40439],[20.0,0.28271],[26.0,0.24652],[32.0,0.19221],[39.0,0.12712],[45.9999,0.09193],[51.9999,0.12353],[57.9999,0.09285]],"shuffled":[[6.0001,1.23374],[13.0001,0.40675],[20.0,0.27878],[26.0,0.23882],[32.0,0.17965],[39.0,0.12086],[45.9999,0.08096],[51.9999,0.07864],[57.9999,0.06621]]}}];
+  var COL={ordered:"#4c5b8a",shuffled:"#e39a32"};
+  var NOTE={"Old data":"all batches seen before step t","New data":"the current batch at step t"};
+  OLN.forEach(function(pan){
+    var cell=document.createElement("div"); cell.className="cell";
+    var h=document.createElement("h4"); h.textContent=pan.model;
+    var sub=document.createElement("span"); sub.className="cell-sub";
+    sub.textContent="\u00a0 "+(NOTE[pan.model]||""); h.appendChild(sub); cell.appendChild(h);
+    var W=320,H=172,L=46,R=312,T=10,B=136;
+    var svg=el("svg",{viewBox:"0 0 "+W+" "+H,"class":"chart",role:"img",
+      "aria-label":"Loss on "+pan.model.toLowerCase()+" over SFT steps for ordered and shuffled SFT"});
+    var all=[].concat(pan.series.ordered||[],pan.series.shuffled||[]);
+    var xs=all.map(function(p){return p[0];}), ys=all.map(function(p){return p[1];});
+    var x0=0,x1=Math.max.apply(null,xs)*1.04;
+    var y0=0,y1=Math.max.apply(null,ys)*1.08;
+    function X(v){ return L+((v-x0)/(x1-x0))*(R-L); }
+    function Y(v){ return B-((v-y0)/(y1-y0))*(B-T); }
+    var step=y1>1?0.5:0.2, v;
+    for(v=0;v<=y1+1e-9;v+=step){
+      svg.appendChild(el("line",{x1:L,y1:Y(v).toFixed(1),x2:R,y2:Y(v).toFixed(1),
+        stroke:"#eef0f2","stroke-width":1}));
+      svg.appendChild(txt(el("text",{x:L-7,y:(Y(v)+3.3).toFixed(1),"text-anchor":"end",fill:"#8a8f96",
+        "font-size":11,"font-family":MONO}),v.toFixed(1)));
+    }
+    (pan.xticks||[]).forEach(function(t){
+      if(t>x1) return;
+      svg.appendChild(el("line",{x1:X(t).toFixed(1),y1:B,x2:X(t).toFixed(1),y2:B+4,
+        stroke:"#c9ced3","stroke-width":1}));
+      svg.appendChild(txt(el("text",{x:X(t).toFixed(1),y:B+15,"text-anchor":"middle",fill:"#8a8f96",
+        "font-size":11,"font-family":MONO}),String(t)));
+    });
+    svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:(L+R)/2,y:H-4,"text-anchor":"middle",fill:"#5f6368",
+      "font-size":12.5}),"SFT step  t"));
+    var yl=txt(el("text",{x:L-36,y:(T+B)/2,"text-anchor":"middle",fill:"#5f6368","font-size":12.5}),"loss");
+    yl.setAttribute("transform","rotate(-90 "+(L-36)+" "+((T+B)/2)+")");
+    svg.appendChild(yl);
+    /* the gap between the two arrangements, shaded, so the figure itself
+       shows where Ordered SFT keeps the higher loss */
+    var oa=pan.series.ordered||[], sh=pan.series.shuffled||[];
+    if(oa.length&&oa.length===sh.length){
+      var fwd=oa.map(function(q,i){ return (i?"L":"M")+X(q[0]).toFixed(1)+" "+Y(q[1]).toFixed(1); }).join(" ");
+      var bwd=sh.slice().reverse().map(function(q){ return "L"+X(q[0]).toFixed(1)+" "+Y(q[1]).toFixed(1); }).join(" ");
+      svg.appendChild(el("path",{d:fwd+" "+bwd+" Z",fill:"#4c5b8a","fill-opacity":.11,stroke:"none"}));
+    }
+    ["ordered","shuffled"].forEach(function(k){
+      var pts=pan.series[k]; if(!pts) return;
+      var d=pts.map(function(p,i){ return (i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1); }).join(" ");
+      var path=el("path",{d:d,fill:"none",stroke:COL[k],"stroke-width":2,
+        "stroke-linejoin":"round","stroke-linecap":"round"});
+      svg.appendChild(path);
+      pts.forEach(function(p){
+        svg.appendChild(el("circle",{cx:X(p[0]).toFixed(1),cy:Y(p[1]).toFixed(1),r:1.9,fill:COL[k]}));
+      });
+      if(!reduce){
+        try{
+          var len=path.getTotalLength ? path.getTotalLength() : 0;
+          if(len){
+            path.setAttribute("stroke-dasharray",len);
+            path.setAttribute("stroke-dashoffset",len);
+            path.appendChild(el("animate",{attributeName:"stroke-dashoffset",from:len,to:0,
+              dur:"1.1s",begin:"indefinite",fill:"freeze"}));
+          }
+        }catch(e){}
+      }
+      var last=pts[pts.length-1];
+      svg.appendChild(txt(el("text",{x:(X(last[0])-2).toFixed(1),y:(Y(last[1])+(k==="ordered"?-7:12)).toFixed(1),
+        "text-anchor":"end",fill:COL[k],"font-size":12,"font-weight":600,"font-family":MONO}),
+        last[1].toFixed(2)));
+    });
+    if(pan.model==="Old data" && oa.length && sh.length){
+      var oL=oa[oa.length-1], sL=sh[sh.length-1];
+      var bx=R-5, ya=Y(oL[1]), yb=Y(sL[1]);
+      svg.appendChild(el("path",{d:"M"+(bx-3.5)+" "+ya.toFixed(1)+" H"+bx+" V"+yb.toFixed(1)+" H"+(bx-3.5),
+        fill:"none",stroke:"#5f6368","stroke-width":.9}));
+      svg.appendChild(txt(el("text",{x:(bx-8).toFixed(1),y:((ya+yb)/2+3.5).toFixed(1),"text-anchor":"end",
+        fill:"#3c4043","font-size":12,"font-weight":700,"font-family":MONO}),
+        "+"+Math.abs(oL[1]-sL[1]).toFixed(2)));
+      svg.appendChild(txt(el("text",{x:L+2,y:B-8,fill:"#8a8f96","font-size":11}),
+        "shaded gap = fit lost on rollouts already trained on"));
+    } else if(oa.length){
+      svg.appendChild(txt(el("text",{x:R-2,y:T+10,"text-anchor":"end",fill:"#8a8f96","font-size":11}),
+        "same fit to the current batch"));
+    }
+    cell.appendChild(svg); host.appendChild(cell);
+  });
+  observeAnims(root);
+})();
+
+/* ============================================================
+   What replay does to the Ordered SFT stream. Same run as the
+   schematic above. The second row zooms in on the end of the
+   stream, opens it up and inserts, after every current rollout,
+   one drawn from the buffer of earlier ones.
+   ============================================================ */
+(function(){
+  var panel=document.getElementById("p-reporders"); if(!panel) return;
+  var svg=panel.querySelector("svg[data-reporders]"); if(!svg) return;
+
+  var S=28, K=20;                     /* K = rollouts shown in the detail */
+  var LX=86,RX=630,W=RX-LX;
+  var R1=16, TH1=17, R2=74, TH2=17;
+  var ORD="#4c5b8a";
+
+  var seed=20260117;
+  function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+
+  /* identical draw to the schematic above, so both figures show one run */
+  var pos=[],N=0,s,j;
+  for(s=0;s<S;s++){ var n=(rnd()<0.15)?0:1+Math.floor(rnd()*3); pos.push(n); N+=n; }
+  var step=[];
+  for(s=0;s<S;s++){ for(j=0;j<pos[s];j++) step.push(s); }
+  if(K>N) K=N;
+  var first=N-K;                                   /* detail window start */
+
+  var tw=W/N, bw=Math.max(3,tw-1.3);               /* row 1 */
+  var pw=W/K,  pbw=pw-1.8;                         /* row 2, packed */
+  var sw=W/(2*K), sbw=sw-1.5;                      /* row 2, opened up */
+  function shade(st){ return (0.30+0.70*(st/(S-1))).toFixed(3); }
+
+  var anim=[];
+  function add(node,t0,op){ node.setAttribute("opacity",0); anim.push({n:node,t:t0,o:op===undefined?1:op}); return node; }
+  function lab(x,y,t,o){
+    return svg.appendChild(txt(el("text",{x:x,y:y,fill:o?"#8a8f96":"#1d1d1f",
+      "font-size":o?10.5:12,"font-weight":o?400:600}),t));
+  }
+
+  /* --- row 1: the whole Ordered SFT stream ------------------------------ */
+  add(lab(0,R1+10,"Ordered SFT"),0);
+  add(lab(0,R1+24,"the whole stream",1),0);
+  for(var i=0;i<N;i++){
+    add(svg.appendChild(el("rect",{x:(LX+i*tw).toFixed(2),y:R1,width:bw.toFixed(2),height:TH1,rx:2,
+      fill:ORD,"fill-opacity":shade(step[i])})),0.03+0.26*(N>1?i/(N-1):0));
+  }
+
+  /* --- the detail window, called out down to row 2 ---------------------- */
+  var wx=LX+first*tw-2.2, wy=R1-3.5, ww=(RX-2.2)-wx, wh=TH1+7;
+  add(svg.appendChild(el("rect",{x:wx.toFixed(1),y:wy.toFixed(1),width:ww.toFixed(1),height:wh.toFixed(1),
+    rx:3,fill:"none",stroke:"#1d1d1f","stroke-width":1,"stroke-opacity":.55})),0.33);
+  add(svg.appendChild(el("path",{d:"M"+wx.toFixed(1)+" "+(wy+wh).toFixed(1)+" L"+LX+" "+(R2-4),
+    fill:"none",stroke:"#1d1d1f","stroke-width":.8,"stroke-dasharray":"2 4"})),0.33,.26);
+  add(svg.appendChild(el("path",{d:"M"+(wx+ww).toFixed(1)+" "+(wy+wh).toFixed(1)+" L"+RX+" "+(R2-4),
+    fill:"none",stroke:"#1d1d1f","stroke-width":.8,"stroke-dasharray":"2 4"})),0.33,.26);
+
+  /* --- row 2: the same rollouts, opened up, with replays inserted ------- */
+  add(lab(0,R2+10,"+ replay"),0.42);
+  add(lab(0,R2+24,"detail of the box",1),0.42);
+  var cur=[],ins=[];
+  for(var m=0;m<K;m++){
+    var gi=first+m;
+    var r=svg.appendChild(el("rect",{x:(LX+m*pw).toFixed(2),y:R2,width:pbw.toFixed(2),height:TH2,rx:2,
+      fill:ORD,"fill-opacity":shade(step[gi])}));
+    add(r,0.42+0.10*(K>1?m/(K-1):0));
+    cur.push(r);
+    var src=Math.floor(rnd()*Math.max(1,gi));
+    var at=0.79+0.16*(K>1?m/(K-1):0);
+    var sx=LX+src*tw+bw/2, tx2=LX+(2*m+1)*sw+sbw/2;
+    add(svg.appendChild(el("circle",{cx:sx.toFixed(1),cy:(R1+TH1+2).toFixed(1),r:1.3,fill:ORD})),at,.7);
+    add(svg.appendChild(el("path",{d:"M"+sx.toFixed(1)+" "+(R1+TH1+2).toFixed(1)+
+      " C "+sx.toFixed(1)+" "+(R1+TH1+22)+" "+tx2.toFixed(1)+" "+(R2-18)+" "+tx2.toFixed(1)+" "+R2,
+      fill:"none",stroke:ORD,"stroke-width":.65})),at,.42);
+    var q=svg.appendChild(el("rect",{x:(LX+(2*m+1)*sw).toFixed(2),y:R2,
+      width:sbw.toFixed(2),height:TH2,rx:2,
+      fill:ORD,"fill-opacity":shade(step[src]),stroke:"#1d1d1f","stroke-width":.8,"stroke-opacity":.6}));
+    add(q,at);
+    ins.push(q);
+  }
+  add(svg.appendChild(txt(el("text",{x:LX,y:R2+TH2+18,fill:"#8a8f96","font-size":10.5}),
+    "each outlined tile is a historical rollout — its line points back to where it was generated")),0.80);
+
+  /* --- footer ----------------------------------------------------------- */
+  var fy=R2+TH2+30;
+  var kx=RX-110;
+  add(svg.appendChild(txt(el("text",{x:kx-7,y:fy+2,"text-anchor":"end",fill:"#8a8f96","font-size":10.5}),"early")),0);
+  for(var g2=0;g2<16;g2++){
+    add(svg.appendChild(el("rect",{x:(kx+g2*5).toFixed(1),y:fy-8,width:4.4,height:10,rx:1,
+      fill:ORD,"fill-opacity":(0.30+0.70*(g2/15)).toFixed(3)})),0);
+  }
+  add(svg.appendChild(txt(el("text",{x:kx+86,y:fy+2,fill:"#8a8f96","font-size":10.5}),"late")),0);
+
+  /* the opening-up itself, between u = 0.56 and u = 0.76 */
+  function spread(k){
+    var e=k<=0?0:(k>=1?1:(k<.5?2*k*k:1-2*(1-k)*(1-k)));
+    for(var m2=0;m2<cur.length;m2++){
+      cur[m2].setAttribute("x",((LX+m2*pw)+e*((LX+2*m2*sw)-(LX+m2*pw))).toFixed(2));
+      cur[m2].setAttribute("width",(pbw+e*(sbw-pbw)).toFixed(2));
+    }
+  }
+  function setU(u){
+    spread((u-0.56)/0.20);
+    for(var i2=0;i2<anim.length;i2++){
+      var a=anim[i2], k2=(u-a.t)/0.05;
+      a.n.setAttribute("opacity",(a.o*(k2<=0?0:(k2>=1?1:k2))).toFixed(3));
+    }
+  }
+  mountPlayer(panel,5600,setU);
+})();
+
+/* ============================================================
+   Learning-rate sweep (Figure 8). First view: the caption's
+   parts (1) and (2) side by side — collapse, and the best
+   pass@1 so far, with the individual runs behind the frontier
+   and a marker for the learning rate currently holding it.
+   Second view: the learning/forgetting tradeoff, plotting the
+   paper's own G_att and F_unrec curves against each other.
+   ============================================================ */
+var LR=null;
+try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR=null; }
+
+(function(){
+  var root=document.getElementById("p-lr"); if(!root||!LR) return;
+  var svg=root.querySelector("svg[data-lr]");
+  var COL={standard:"#123b5d",replay:"#e66a2c",kl:"#8daa86"};
+  var DASH={"6e-7":"1.5 3","1e-6":"","3e-6":"6 3","6e-6":"9 3 2 3"};
+  var W=640,H=276;
+  var g=el("g",{}); svg.appendChild(g);
+  var mode="sweep", TMAX=3000;
+
+  function clear(){ while(g.firstChild) g.removeChild(g.firstChild); }
+
+  function ax(box,xt,yt,x0,x1,y0,y1,xlab,ylab){
+    var L=box[0],R=box[1],T=box[2],B=box[3];
+    var X=function(v){return L+(v-x0)/((x1-x0)||1)*(R-L);};
+    var Y=function(v){return B-(v-y0)/((y1-y0)||1)*(B-T);};
+    yt.forEach(function(v){
+      if(v<y0-1e-6||v>y1+1e-6) return;
+      g.appendChild(el("line",{x1:L,y1:Y(v).toFixed(1),x2:R,y2:Y(v).toFixed(1),
+        stroke:"#eef0f2","stroke-width":1}));
+      g.appendChild(txt(el("text",{x:L-7,y:(Y(v)+3.5).toFixed(1),"text-anchor":"end",fill:"#8a8f96",
+        "font-size":12,"font-family":MONO}),String(v)));
+    });
+    xt.forEach(function(v){
+      if(v<x0-1e-6||v>x1+1e-6) return;
+      g.appendChild(el("line",{x1:X(v).toFixed(1),y1:B,x2:X(v).toFixed(1),y2:B+4,
+        stroke:"#c9ced3","stroke-width":1}));
+      g.appendChild(txt(el("text",{x:X(v).toFixed(1),y:B+16,"text-anchor":"middle",fill:"#8a8f96",
+        "font-size":12,"font-family":MONO}),v>=1000?(v/1000)+"k":String(v)));
+    });
+    g.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
+    g.appendChild(txt(el("text",{x:((L+R)/2).toFixed(1),y:B+30,"text-anchor":"middle",
+      fill:"#5f6368","font-size":12.5}),xlab));
+    var yl=txt(el("text",{x:L-34,y:((T+B)/2).toFixed(1),fill:"#5f6368","font-size":12.5,
+      "text-anchor":"middle"}),ylab);
+    yl.setAttribute("transform","rotate(-90 "+(L-34)+" "+((T+B)/2)+")");
+    g.appendChild(yl);
+    return {X:X,Y:Y,L:L,R:R,T:T,B:B};
+  }
+
+  function head(box,n,t){
+    g.appendChild(txt(el("text",{x:box[0]-30,y:box[2]-14,fill:"#1d1d1f","font-size":11.8,
+      "font-weight":600}),n+"· "+t));
+  }
+
+  /* stack value labels in the vertical order of the points they name */
+  function tips(items,B,T){
+    items.sort(function(a,b){return a.y-b.y;});
+    var GAP=11,prev=-1e9;
+    items.forEach(function(it){ it.ty=Math.max(it.y,prev+GAP); prev=it.ty; });
+    var over=prev-(B-2); if(over>0) items.forEach(function(it){ it.ty-=over; });
+    items.forEach(function(it){
+      g.appendChild(txt(el("text",{x:(it.x+6).toFixed(1),y:(Math.max(it.ty,T+6)+3.2).toFixed(1),
+        fill:it.c,"font-size":12,"font-family":MONO,"text-anchor":"start"}),it.s));
+    });
+  }
+
+  function drawRun(A,ln,t,width,opacity){
+    var pts=[],last=null;
+    ln.pts.forEach(function(p){
+      if(p[0]<=t){ pts.push(A.X(p[0]).toFixed(1)+","+A.Y(p[1]).toFixed(1)); last=p; }
+    });
+    if(!last){ last=ln.pts[0]; pts.push(A.X(last[0]).toFixed(1)+","+A.Y(last[1]).toFixed(1)); }
+    var o=el("polyline",{fill:"none",stroke:COL[ln.m],"stroke-width":width,points:pts.join(" "),
+      "stroke-linejoin":"round","stroke-linecap":"round"});
+    if(opacity<1) o.setAttribute("stroke-opacity",opacity);
+    if(ln.lr&&DASH[ln.lr]) o.setAttribute("stroke-dasharray",DASH[ln.lr]);
+    g.appendChild(o);
+    return last;
+  }
+
+  /* which learning rate currently holds a method's best-so-far */
+  function leader(m,t){
+    var best=-1e9,lr=null;
+    (LR.fruns||[]).forEach(function(r){
+      if(r.m!==m) return;
+      r.pts.forEach(function(p){ if(p[0]<=t && p[1]>best){ best=p[1]; lr=r.lr; } });
+    });
+    return lr;
+  }
+
+  var views={};
+
+  views.sweep=function(u){
+    var t=TMAX*u;
+    var BA=[76,250,50,204], BB=[392,540,50,204];
+
+    /* (1) collapse */
+    head(BA,"1 ","Standard RL collapses at large learning rates");
+    var A=ax(BA,LR.collapse.xticks,[0,6,12,18,24],0,3000,0,26.5,
+      "training step t","pass@1 (%)");
+    var tipA=[];
+    LR.collapse.lines.forEach(function(ln){
+      var last=drawRun(A,ln,t,1.9,1);
+      g.appendChild(el("circle",{cx:A.X(last[0]).toFixed(1),cy:A.Y(last[1]).toFixed(1),
+        r:2.4,fill:COL[ln.m]}));
+      if(last[0]>=ln.pts[ln.pts.length-1][0]-1e-6)
+        tipA.push({x:A.X(last[0]),y:A.Y(last[1]),c:COL[ln.m],
+          s:ln.lr+(ln.m==="standard"?" collapsed":"")});
+    });
+    tips(tipA,A.B,A.T);
+
+    /* (2) frontier, with the individual runs behind it */
+    head(BB,"2 ","Best pass@1 so far, and which run holds it");
+    var F=ax(BB,LR.frontier.xticks,[15,18,21,24],0,3000,14.6,25.4,
+      "training step t","best pass@1 so far (%)");
+    (LR.fruns||[]).forEach(function(r){ drawRun(F,r,t,1.1,.3); });
+    var tipB=[];
+    LR.frontier.lines.forEach(function(ln){
+      var last=drawRun(F,ln,t,2.6,1);
+      g.appendChild(el("circle",{cx:F.X(last[0]).toFixed(1),cy:F.Y(last[1]).toFixed(1),
+        r:3,fill:COL[ln.m]}));
+      var lr=leader(ln.m,t);
+      tipB.push({x:F.X(last[0]),y:F.Y(last[1]),c:COL[ln.m],
+        s:last[1].toFixed(1)+(lr?"  "+lr:"")});
+    });
+    tips(tipB,F.B,F.T);
+    g.appendChild(txt(el("text",{x:BA[0],y:BB[3]+44,fill:"#8a8f96","font-size":11}),
+      "faint lines: the individual runs · labels: the learning rate holding the frontier"));
+  };
+
+  views.trade=function(u){
+    var t=TMAX*u, BX=[70,566,38,210];
+    var A=ax(BX,[0,3,6,9,12,15],[0,4,8,12,16],0,15.2,0,16.6,
+      "unrecovered loss  Fᵘⁿʳᵉᶜ (pp)  —  better ←",
+      "attained gain  Gᵃᵗᵗ (pp)");
+    g.appendChild(txt(el("text",{x:BX[0]+8,y:BX[2]+13,fill:"#2f7a52","font-size":12.5,
+      "font-weight":600}),"↖ learns more, forgets less"));
+    var tip=[];
+    LR.trade.forEach(function(ln){
+      var pts=[],last=null;
+      ln.pts.forEach(function(p){
+        if(p[2]<=t){ pts.push(A.X(p[0]).toFixed(1)+","+A.Y(p[1]).toFixed(1)); last=p; }
+      });
+      if(!last){ last=ln.pts[0]; pts.push(A.X(last[0]).toFixed(1)+","+A.Y(last[1]).toFixed(1)); }
+      var o=el("polyline",{fill:"none",stroke:COL[ln.m],"stroke-width":1.8,points:pts.join(" "),
+        "stroke-linejoin":"round","stroke-linecap":"round","stroke-opacity":.55});
+      if(DASH[ln.lr]) o.setAttribute("stroke-dasharray",DASH[ln.lr]);
+      g.appendChild(o);
+      g.appendChild(el("circle",{cx:A.X(last[0]).toFixed(1),cy:A.Y(last[1]).toFixed(1),
+        r:3,fill:COL[ln.m]}));
+      tip.push({x:A.X(last[0]),y:A.Y(last[1]),c:COL[ln.m],s:ln.lr});
+    });
+    tips(tip,A.B,A.T);
+  };
+
+  var slider=root.querySelector("input[type=range]");
+  var btn=root.querySelector('[data-act="play"]');
+  var stepOut=root.querySelector('[data-lr="step"]');
+  function draw(u){
+    clear(); views[mode](u);
+    if(stepOut) stepOut.textContent=Math.round(TMAX*u).toLocaleString();
+  }
+  var playing=false,raf=null,t0=0,DUR=5000;
+  setPlay(btn,false);
+  function stop(){ playing=false; setPlay(btn,false); if(raf)cancelAnimationFrame(raf); raf=null; }
+  function frame(now){
+    if(!playing) return;
+    var u=Math.min(1,(now-t0)/DUR);
+    slider.value=Math.round(u*1000); draw(u);
+    if(u>=1){ stop(); return; }
+    raf=requestAnimationFrame(frame);
+  }
+  function play(){
+    if(reduce){ slider.value=1000; draw(1); return; }
+    if(+slider.value>=1000) slider.value=0;
+    playing=true; setPlay(btn,true);
+    t0=performance.now()-(slider.value/1000)*DUR;
+    raf=requestAnimationFrame(frame);
+  }
+  Array.prototype.forEach.call(root.querySelectorAll('[data-lr="view"]'),function(b){
+    b.addEventListener("click",function(){
+      Array.prototype.forEach.call(root.querySelectorAll('[data-lr="view"]'),function(o){
+        o.setAttribute("aria-pressed",o===b?"true":"false");
+      });
+      mode=b.getAttribute("data-view");
+      var note=root.querySelector('[data-lr="note"]');
+      if(note) note.textContent=b.getAttribute("data-note");
+      stop(); slider.value=0; draw(0); play();
+    });
+  });
+  slider.addEventListener("input",function(){ stop(); draw(slider.value/1000); });
+  if(btn) btn.addEventListener("click",function(){ playing?stop():play(); });
+  draw(1); slider.value=1000;
+  if(!reduce && window.IntersectionObserver){
+    var seen=false;
+    var io=new IntersectionObserver(function(es){ es.forEach(function(e){
+      if(e.isIntersecting&&!seen){ seen=true; io.disconnect(); slider.value=0; draw(0); play(); }
+    }); },{threshold:.3});
+    io.observe(root);
+  }
+})();
+
+/* ============================================================
+   Per-prompt total variation. The cursor turns the "longer
+   right tail" into the share of the density above it; above
+   V(q) = 1 a prompt must have oscillated.
+   ============================================================ */
+var TV=null;
+try{ TV=JSON.parse(document.getElementById("tvdata").textContent); }catch(e){ TV=null; }
+
+function mountTV(cfg){
+  var root=document.getElementById(cfg.id); if(!root||!cfg.data||!cfg.data.length) return;
+  var svg=root.querySelector("svg[data-tv]"); if(!svg) return;
+  var TVD=cfg.data, MODELS=cfg.models, K=cfg.keys, BX=cfg.box||{};
+  var W=BX.W||640,H=BX.H||244,L=BX.L||54,R=BX.R||600,T=BX.T||16,B=BX.B||182;
+  var g=el("g",{}); svg.appendChild(g);
+  var idx=cfg.start||0;
+
+  function mass(pts,from){
+    var tot=0;
+    for(var i=1;i<pts.length;i++){
+      var dx=pts[i][0]-pts[i-1][0];
+      if(dx<=0) continue;
+      if(from===undefined || pts[i-1][0]>=from) tot+=dx*(pts[i][1]+pts[i-1][1])/2;
+    }
+    return tot;
+  }
+  function draw(v){
+    while(g.firstChild) g.removeChild(g.firstChild);
+    var pan=TVD[idx], S=pan.series;
+    var xs=[].concat(S[K[0]]||[],S[K[1]]||[]);
+    var x1=Math.max.apply(null,xs.map(function(p){return p[0];}));
+    var y1=Math.max.apply(null,xs.map(function(p){return p[1];}))*1.1;
+    function X(a){ return L+(a/x1)*(R-L); }
+    function Y(a){ return B-(a/y1)*(B-T); }
+    (pan.yticks||[]).forEach(function(t2){
+      if(t2>y1) return;
+      g.appendChild(el("line",{x1:L,y1:Y(t2),x2:R,y2:Y(t2),stroke:"#eef0f2","stroke-width":1}));
+      g.appendChild(txt(el("text",{x:L-7,y:Y(t2)+3.5,"text-anchor":"end",fill:"#8a8f96",
+        "font-size":12,"font-family":MONO}),t2.toFixed(1)));
+    });
+    (pan.xticks||[]).forEach(function(t2){
+      g.appendChild(el("line",{x1:X(t2),y1:B,x2:X(t2),y2:B+4,stroke:"#c9ced3","stroke-width":1}));
+      g.appendChild(txt(el("text",{x:X(t2),y:B+16,"text-anchor":"middle",fill:"#8a8f96",
+        "font-size":12,"font-family":MONO}),String(t2)));
+    });
+    g.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
+    g.appendChild(txt(el("text",{x:(L+R)/2,y:H-6,"text-anchor":"middle",fill:"#5f6368","font-size":13}),
+      "per-prompt total variation  V(q)"));
+    var yl=txt(el("text",{x:L-38,y:(T+B)/2,fill:"#5f6368","font-size":13,"text-anchor":"middle"}),"density");
+    yl.setAttribute("transform","rotate(-90 "+(L-38)+" "+((T+B)/2)+")");
+    g.appendChild(yl);
+
+    var out={};
+    K.forEach(function(k,ki){
+      var pts=S[k]; if(!pts) return;
+      var col=(cfg.cols||["#123b5d","#e66a2c"])[ki];
+      var d=pts.map(function(p,i){ return (i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1); }).join(" ");
+      g.appendChild(el("path",{d:d+" L "+X(pts[pts.length-1][0]).toFixed(1)+" "+B+" L "+X(pts[0][0]).toFixed(1)+" "+B+" Z",
+        fill:col,"fill-opacity":.07,stroke:"none"}));
+      var tail=pts.filter(function(p){ return p[0]>=v; });
+      if(tail.length>1){
+        var td=tail.map(function(p,i){ return (i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1); }).join(" ");
+        g.appendChild(el("path",{d:td+" L "+X(tail[tail.length-1][0]).toFixed(1)+" "+B+" L "+X(tail[0][0]).toFixed(1)+" "+B+" Z",
+          fill:col,"fill-opacity":.26,stroke:"none"}));
+      }
+      g.appendChild(el("path",{d:d,fill:"none",stroke:col,"stroke-width":2,"stroke-linejoin":"round"}));
+      var tot=mass(pts), above=mass(pts,v);
+      out[k]=tot>0?(above/tot*100):0;
+    });
+    g.appendChild(el("line",{x1:X(v),y1:T-2,x2:X(v),y2:B,stroke:"#1d1d1f","stroke-width":1.2,"stroke-opacity":.45}));
+    g.appendChild(txt(el("text",{x:X(v)+5,y:T+8,fill:"#3c4043","font-size":12.5,"font-family":MONO}),
+      "V(q) > "+v.toFixed(2)));
+    var o1=root.querySelector('[data-tv="std"]'), o2=root.querySelector('[data-tv="rep"]'),
+        o3=root.querySelector('[data-tv="cut"]'), o4=root.querySelector('[data-tv="model"]');
+    if(o1) o1.textContent=(out[K[0]]||0).toFixed(1)+"%";
+    if(o2) o2.textContent=(out[K[1]]||0).toFixed(1)+"%";
+    if(o3) o3.textContent=v.toFixed(2);
+    if(o4) o4.textContent=MODELS[idx]||"";
+    if(cfg.onModel) cfg.onModel(idx);
+  }
+
+  var slider=root.querySelector("input[type=range]");
+  Array.prototype.forEach.call(root.querySelectorAll('[data-tv="model-btn"]'),function(b){
+    b.addEventListener("click",function(){
+      Array.prototype.forEach.call(root.querySelectorAll('[data-tv="model-btn"]'),function(o){
+        o.setAttribute("aria-pressed",o===b?"true":"false");
+      });
+      idx=+b.getAttribute("data-i"); draw(+slider.value/100);
+    });
+  });
+  slider.addEventListener("input",function(){ draw(+slider.value/100); });
+  draw(1);
+  if(!reduce && window.IntersectionObserver){
+    var seen=false;
+    var io=new IntersectionObserver(function(es){ es.forEach(function(e){
+      if(e.isIntersecting&&!seen){
+        seen=true; io.disconnect();
+        var k2=cfg.from||260; slider.value=k2; draw(k2/100);
+        var iv=setInterval(function(){ k2-=8; if(k2<=100){ k2=100; clearInterval(iv); }
+          slider.value=k2; draw(k2/100); },26);
+      }
+    }); },{threshold:.3});
+    io.observe(root);
+  }
+}
+
+mountTV({id:"p-tv",data:TV,keys:["standard","replay"],start:1,
+  box:{W:330,H:226,L:52,R:318,T:14,B:170}});
+
+var MONO_SET=null;
+mountTV({id:"p-tvsft",start:1,box:{W:330,H:226,L:52,R:318,T:14,B:170},onModel:function(i){ if(MONO_SET) MONO_SET(i); },cols:["#4c5b8a","#e39a32"],data:[{"model":"Qwen2.5-3B + K&K","xticks":[0.0,2.0,4.0],"yticks":[0.0,0.2,0.4],"series":{"ordered":[[-0.0,0.24051],[0.039,0.2518],[0.078,0.26168],[0.117,0.27015],[0.156,0.27728],[0.195,0.2832],[0.234,0.28812],[0.286,0.29352],[0.364,0.30037],[0.442,0.30746],[0.494,0.31302],[0.546,0.3195],[0.6111,0.32881],[0.7281,0.34728],[0.7931,0.35685],[0.8321,0.36178],[0.8711,0.36587],[0.9101,0.36893],[0.9491,0.37086],[0.9881,0.37156],[1.0271,0.37102],[1.0661,0.36927],[1.1051,0.36636],[1.1441,0.36242],[1.1831,0.35757],[1.2351,0.34996],[1.3001,0.33917],[1.4431,0.31363],[1.5341,0.29804],[1.6122,0.2857],[1.6902,0.27437],[1.7812,0.26221],[1.9112,0.24604],[2.2492,0.20454],[2.5092,0.17221],[2.6262,0.15873],[2.7303,0.14772],[2.8343,0.13765],[2.9513,0.12724],[3.1203,0.11322],[3.3023,0.09891],[3.4323,0.08956],[3.5493,0.08205],[3.6924,0.07386],[3.9134,0.06126],[4.0564,0.05211],[4.3424,0.03338],[4.4464,0.02763],[4.5374,0.02338],[4.6414,0.01945],[4.7455,0.0164],[4.8755,0.01348],[5.1225,0.00902],[5.1875,0.00788],[5.1875,0.00788]],"shuffled":[[-0.0,0.29109],[0.039,0.30671],[0.065,0.31561],[0.091,0.32323],[0.117,0.32957],[0.143,0.33463],[0.169,0.33847],[0.195,0.34116],[0.221,0.34282],[0.247,0.34357],[0.273,0.34356],[0.312,0.3425],[0.377,0.33942],[0.429,0.33731],[0.468,0.33672],[0.494,0.33703],[0.52,0.33799],[0.546,0.33965],[0.5721,0.34203],[0.5981,0.34512],[0.6371,0.351],[0.6761,0.35816],[0.7281,0.36909],[0.8321,0.39166],[0.8711,0.39892],[0.9101,0.40484],[0.9361,0.40788],[0.9621,0.41011],[0.9881,0.41146],[1.0141,0.41192],[1.0401,0.41147],[1.0661,0.41012],[1.0921,0.40789],[1.1181,0.40485],[1.1441,0.40104],[1.1831,0.39407],[1.2221,0.38586],[1.2741,0.37351],[1.3781,0.34678],[1.4561,0.32734],[1.5211,0.31258],[1.5731,0.30194],[1.6382,0.29001],[1.7032,0.2793],[1.8072,0.26355],[1.9372,0.24381],[2.0542,0.22481],[2.1972,0.20149],[2.2622,0.19185],[2.3272,0.18326],[2.3922,0.17586],[2.4572,0.16958],[2.5352,0.16312],[2.7173,0.14858],[2.7823,0.14234],[2.8473,0.13525],[2.9253,0.12572],[3.0423,0.11016],[3.1853,0.09124],[3.2763,0.08014],[3.3803,0.0685],[3.5103,0.05508],[3.6793,0.0386],[3.7964,0.02803],[3.8874,0.02077],[3.9654,0.0155],[4.0304,0.01191],[4.0954,0.00908],[4.1604,0.00701],[4.2384,0.00543],[4.3164,0.00469],[4.4204,0.00464],[4.6414,0.00583],[4.7975,0.00614],[4.9665,0.00555],[5.1875,0.00406],[5.1875,0.00406]]}},{"model":"Qwen2.5-3B + Math","xticks":[0.0,1.0,2.0,3.0,4.0],"yticks":[0.0,0.5,1.0],"series":{"ordered":[[-0.0,0.77752],[0.0233,0.79607],[0.0466,0.80938],[0.0699,0.81735],[0.0816,0.81932],[0.0932,0.81997],[0.1049,0.81932],[0.1165,0.81739],[0.1398,0.80987],[0.1632,0.79776],[0.1865,0.78151],[0.2098,0.76165],[0.2447,0.72632],[0.2797,0.68611],[0.3496,0.59872],[0.4195,0.51272],[0.4662,0.46061],[0.5128,0.41439],[0.5477,0.38393],[0.5827,0.35712],[0.6177,0.33383],[0.6526,0.31388],[0.6876,0.29704],[0.7226,0.28306],[0.7575,0.27168],[0.7925,0.26264],[0.8274,0.25571],[0.8741,0.24928],[0.9207,0.24553],[0.9789,0.24365],[1.0605,0.24409],[1.1887,0.24521],[1.2586,0.2431],[1.3169,0.23897],[1.3752,0.23256],[1.4451,0.22213],[1.5267,0.20732],[1.7132,0.17245],[1.7947,0.15999],[1.888,0.14828],[2.0395,0.13227],[2.2376,0.1108],[2.5406,0.07668],[2.6455,0.06826],[2.762,0.06155],[2.9485,0.05105],[3.065,0.04174],[3.3564,0.0169],[3.4613,0.01127],[3.5778,0.00755],[3.7293,0.00544],[4.5568,0.00061],[4.65,0.00029],[4.65,0.00029]],"shuffled":[[-0.0,1.09126],[0.0233,1.12966],[0.035,1.14339],[0.0466,1.15338],[0.0583,1.1596],[0.0699,1.16206],[0.0816,1.16084],[0.0932,1.15604],[0.1049,1.1478],[0.1165,1.13631],[0.1282,1.12178],[0.1515,1.08458],[0.1748,1.03835],[0.2098,0.95719],[0.3263,0.67033],[0.3613,0.59861],[0.3962,0.53753],[0.4195,0.50276],[0.4429,0.47252],[0.4662,0.44647],[0.4895,0.42422],[0.5128,0.40537],[0.5361,0.38951],[0.5594,0.37626],[0.5827,0.36526],[0.6177,0.35229],[0.6526,0.34276],[0.6876,0.33586],[0.7342,0.32968],[0.7808,0.32592],[0.8391,0.32353],[0.909,0.32309],[1.0955,0.32407],[1.1305,0.32122],[1.1654,0.31628],[1.2004,0.30901],[1.2353,0.29933],[1.2703,0.28739],[1.3169,0.26854],[1.3752,0.24185],[1.5034,0.18211],[1.5617,0.15833],[1.6199,0.13754],[1.6782,0.11935],[1.7598,0.09694],[1.853,0.07416],[1.9229,0.05926],[1.9812,0.04888],[2.0395,0.04068],[2.1094,0.03343],[2.2026,0.02646],[2.3425,0.0184],[2.4357,0.0154],[2.5406,0.01488],[2.6805,0.01433],[2.7853,0.01104],[3.0184,0.00217],[3.1466,0.00045],[3.4147,0.0],[4.3703,0.00106],[4.65,0.00379],[4.65,0.00379]]}},{"model":"Llama-3.2-3B + Code","xticks":[0.0,1.0,2.0],"yticks":[0.0,0.5],"series":{"ordered":[[-0.0,0.25714],[0.0499,0.29164],[0.1069,0.32861],[0.2209,0.40154],[0.2708,0.43637],[0.3207,0.47385],[0.392,0.53046],[0.4561,0.58073],[0.4989,0.61142],[0.5345,0.63405],[0.563,0.64968],[0.5916,0.66275],[0.6129,0.67071],[0.6343,0.67698],[0.6557,0.6815],[0.6771,0.6842],[0.6985,0.68504],[0.7198,0.68403],[0.7412,0.68117],[0.7626,0.6765],[0.784,0.67008],[0.8054,0.66199],[0.8339,0.6488],[0.8624,0.63316],[0.898,0.61079],[0.9408,0.58093],[1.0976,0.46758],[1.1403,0.44094],[1.176,0.42102],[1.2116,0.40315],[1.2544,0.3842],[1.2971,0.36755],[1.347,0.35035],[1.4041,0.33277],[1.4682,0.31489],[1.5323,0.29895],[1.5894,0.28685],[1.6393,0.27824],[1.6891,0.27162],[1.7462,0.26608],[1.8673,0.25509],[1.9101,0.24865],[1.9457,0.24133],[1.9814,0.23195],[2.017,0.22045],[2.0526,0.20699],[2.0954,0.18875],[2.1667,0.15571],[2.2308,0.12661],[2.2736,0.10915],[2.3163,0.09398],[2.352,0.08327],[2.3876,0.07431],[2.4304,0.0657],[2.4731,0.05904],[2.523,0.05307],[2.6014,0.04591],[2.8152,0.02736],[2.8437,0.0247],[2.8437,0.0247]],"shuffled":[[-0.0,0.31174],[0.0214,0.33053],[0.0428,0.34675],[0.0641,0.36039],[0.0855,0.37169],[0.1069,0.38102],[0.1354,0.39135],[0.1996,0.41359],[0.2209,0.42309],[0.2423,0.4346],[0.2637,0.4485],[0.2851,0.46507],[0.3065,0.4844],[0.3278,0.50646],[0.3564,0.53977],[0.3849,0.57686],[0.4205,0.62694],[0.5132,0.75979],[0.5417,0.79659],[0.5702,0.82957],[0.5916,0.85127],[0.6129,0.87002],[0.6343,0.88553],[0.6486,0.89395],[0.6628,0.90076],[0.6771,0.9059],[0.6913,0.90932],[0.7056,0.91097],[0.7198,0.91082],[0.7341,0.90886],[0.7484,0.90506],[0.7626,0.89945],[0.7769,0.89205],[0.7911,0.88291],[0.8125,0.86608],[0.8339,0.84581],[0.8553,0.82252],[0.8838,0.78772],[0.9194,0.74025],[0.9978,0.63425],[1.0334,0.59082],[1.0619,0.55959],[1.0905,0.53165],[1.119,0.50678],[1.1475,0.48454],[1.1831,0.45959],[1.2259,0.43234],[1.3043,0.38541],[1.4326,0.30817],[1.5395,0.24383],[1.5894,0.21599],[1.6393,0.19054],[1.6891,0.16745],[1.7533,0.14024],[1.8388,0.10612],[1.903,0.08233],[1.9528,0.06593],[1.9956,0.05392],[2.0384,0.044],[2.0811,0.03609],[2.1239,0.02996],[2.1738,0.02465],[2.2308,0.02056],[2.295,0.01796],[2.3805,0.01663],[2.4945,0.0148],[2.58,0.01128],[2.7653,0.00263],[2.8437,0.00096],[2.8437,0.00096]]}}],keys:["ordered","shuffled"],
+  models:["Qwen2.5-3B \u00b7 KK","Qwen2.5-3B \u00b7 Math","Llama3.2-3B-Instruct \u00b7 Coding"],from:300});
+
+/* ============================================================
+   The second half of the same claim (Table 1): the share of
+   evaluation prompts that only ever improved.
+   ============================================================ */
+(function(){
+  var root=document.getElementById("p-tvsft"); if(!root) return;
+  var svg=root.querySelector("svg[data-mono]"); if(!svg) return;
+  /* Table 1, matched to the three settings the oscillation panel shows */
+  var D=[
+    {label:"Qwen2.5-3B \u00b7 KK",            v:[27.0,27.4]},
+    {label:"Qwen2.5-3B \u00b7 Math",          v:[8.3,17.5]},
+    {label:"Llama3.2-3B-I \u00b7 Coding",     v:[30.7,46.6]}
+  ];
+  var COL=["#4c5b8a","#e39a32"], NAME=["Ordered SFT","Shuffled SFT"];
+  var L=58,R=312,T=14,B=156,MAX=60;
+  function Y(v){ return B-(v/MAX)*(B-T); }
+  var g=el("g",{}); svg.appendChild(g);
+
+  function draw(i){
+    var d=D[i]||D[0];
+    while(g.firstChild) g.removeChild(g.firstChild);
+    /* scale to the setting on show, so the panel is not mostly empty headroom */
+    MAX=Math.max(20,Math.ceil(Math.max(d.v[0],d.v[1])*1.25/10)*10);
+    [0,MAX/2,MAX].forEach(function(v){
+      g.appendChild(el("line",{x1:L,y1:Y(v),x2:R,y2:Y(v),stroke:"#eef0f2","stroke-width":1}));
+      g.appendChild(txt(el("text",{x:L-8,y:Y(v)+4,"text-anchor":"end",fill:"#8a8f96",
+        "font-size":12,"font-family":MONO}),String(v)));
+    });
+    var cx=(L+R)/2, bw=70, gap=24;
+    [0,1].forEach(function(k){
+      var x=cx+(k?gap/2:-(bw+gap/2)), top=d.v[k];
+      g.appendChild(el("rect",{x:x.toFixed(1),y:Y(top).toFixed(1),width:bw,
+        height:(B-Y(top)).toFixed(1),rx:2,fill:COL[k]}));
+      g.appendChild(txt(el("text",{x:(x+bw/2).toFixed(1),y:(Y(top)-7).toFixed(1),"text-anchor":"middle",
+        fill:"#5f6368","font-size":13,"font-family":MONO}),top.toFixed(1)+"%"));
+      g.appendChild(txt(el("text",{x:(x+bw/2).toFixed(1),y:B+18,"text-anchor":"middle",
+        fill:"#3c4043","font-size":12}),NAME[k]));
+    });
+    g.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
+    g.appendChild(txt(el("text",{x:18,y:(T+B)/2,"text-anchor":"middle",fill:"#5f6368","font-size":13,
+      transform:"rotate(-90 18 "+((T+B)/2)+")"}),"% of prompts"));
+  }
+  MONO_SET=draw;
+  draw(0);
+
+})();
+
+
+/* ---- floating contents, built from the headings themselves ---- */
+(function(){
+  var main=document.getElementById("main"); if(!main) return;
+  var heads=[].slice.call(main.querySelectorAll("section.section > h2"));
+  if(!heads.length) return;
+
+  var nav=document.createElement("nav");
+  nav.className="toc"; nav.setAttribute("aria-label","Contents");
+  var k=document.createElement("p"); k.className="toc-k"; k.textContent="Contents";
+  nav.appendChild(k);
+  var ol=document.createElement("ol");
+  var items=[],n=0;
+
+  function entry(target,label,sub){
+    var li=document.createElement("li"), a=document.createElement("a");
+    a.href="#"+target.id; a.textContent=label;
+    if(sub) a.className="sub";
+    li.appendChild(a); ol.appendChild(li);
+    items.push({a:a,el:target});
+  }
+
+  var ov=document.getElementById("overview");
+  if(ov) entry(ov,"Overview",false);
+
+  heads.forEach(function(hd){
+    var tgt=hd.parentNode;
+    if(!tgt.id) tgt.id="sec-"+(++n);
+    entry(tgt,hd.textContent.replace(/\s+/g," ").trim(),tgt.hasAttribute("data-sub"));
+  });
+
+  nav.appendChild(ol);
+  document.body.appendChild(nav);
+
+  var active=null,ticking=false;
+  function mark(){
+    ticking=false;
+    var best=items[0],i;
+    for(i=0;i<items.length;i++){
+      if(items[i].el.getBoundingClientRect().top<=140) best=items[i]; else break;
+    }
+    if(best===active) return;
+    if(active) active.a.classList.remove("active");
+    active=best; active.a.classList.add("active");
+    var r=active.a.getBoundingClientRect(), nr=nav.getBoundingClientRect();
+    if(r.top<nr.top+8||r.bottom>nr.bottom-8) active.a.scrollIntoView({block:"nearest"});
+  }
+  window.addEventListener("scroll",function(){
+    if(!ticking){ ticking=true; requestAnimationFrame(mark); }
+  },{passive:true});
+  mark();
+})();
+
+/* ---- nav active state ---- */
+(function(){
+  var links=[].slice.call(document.querySelectorAll(".nav-links a"));
+  var secs=links.map(function(a){return document.getElementById(a.getAttribute("href").slice(1));}).filter(Boolean);
+  if(!secs.length||!window.IntersectionObserver) return;
+  var io=new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if(!e.isIntersecting) return;
+      links.forEach(function(a){a.classList.toggle("active",a.getAttribute("href")==="#"+e.target.id);});
+    });
+  },{rootMargin:"-56px 0px -72% 0px"});
+  secs.forEach(function(s){io.observe(s);});
+})();
+
+/* ---- copy bibtex ---- */
+(function(){
+  var b=document.getElementById("copybib"); if(!b) return;
+  function sel(){
+    try{
+      var r=document.createRange(); r.selectNodeContents(document.getElementById("bibtext"));
+      var s=window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      b.textContent="Selected";
+    }catch(e){ b.textContent="Select it manually"; }
+    setTimeout(function(){b.textContent="Copy";},1600);
+  }
+  b.addEventListener("click",function(){
+    var t=document.getElementById("bibtext").textContent;
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(function(){
+        b.textContent="Copied"; setTimeout(function(){b.textContent="Copy";},1600);
+      },sel);
+    } else sel();
+  });
+})();
+})();
+</script>
+<!--/#ARTIFACT-->
+</body>
+</html>
