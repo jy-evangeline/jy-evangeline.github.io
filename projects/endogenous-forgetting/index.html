@@ -133,7 +133,7 @@ button.ctl.icon svg{display:block}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8rem;color:var(--muted);align-items:center}
 /* the three cells of the RL panel close on the same line, whatever each chart's height */
 #p-rl .cell{display:flex;flex-direction:column}
-#p-rl .cell > .chart + .sub-chart-cap{margin-top:auto}
+#p-rl .cell > .chart + .sub-chart-cap{margin-top:6px}
 #p-rl .cell > .sub-chart-cap{font-size:.72rem}
 #p-rl .cell > .sub-chart-cap.mark{font-weight:600;margin:1px 0 0}
 #p-rl .cell .tvrow{display:flex;align-items:center;gap:8px;height:20px;margin:0 0 6px;
@@ -648,6 +648,7 @@ mjx-container[display="true"]{margin:18px 0!important}
       <span><i class="key" style="background:var(--standard)"></i>Standard</span>
       <span><i class="key" style="background:var(--replay)"></i>Replay</span>
       <span><i class="key" style="background:var(--kl)"></i>Standard + KL 0.01</span>
+      <span class="fig-src">one line per learning rate</span>
     </div>
   </div>
 </div>
@@ -1919,7 +1920,7 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
   var root=document.getElementById("p-lr"); if(!root||!LR) return;
   var svg=root.querySelector("svg[data-lr]");
   var COL={standard:"#123b5d",replay:"#e66a2c",kl:"#8daa86"};
-  var DASH={"6e-7":"1.5 3","1e-6":"","3e-6":"6 3","6e-6":"9 3 2 3"};
+  var DASH={"6e-7":"","1e-6":"","3e-6":"","6e-6":""};
   var W=640,H=202;
   var g=el("g",{}); svg.appendChild(g);
   var mode="sweep", TMAX=3000;
