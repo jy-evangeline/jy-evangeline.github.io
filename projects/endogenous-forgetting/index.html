@@ -582,7 +582,6 @@ mjx-container[display="true"]{margin:18px 0!important}
       </div>
     </div>
     <div class="grid2" data-passk="grid"></div>
-    <p class="fig-src" style="margin:8px 0 0;font-size:.72rem">Qwen2.5-3B &middot; Polaris-53K &middot; <span class="tt">Math</span></p>
   </div>
 </div>
 
@@ -795,6 +794,11 @@ function makePanel(host,spec){
   svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
   svg.appendChild(txt(el("text",{x:(L+R)/2,y:H-4,"text-anchor":"middle",fill:"#8a8f96",
     "font-size":11}),"training step"));
+  if(spec.note){
+    svg.appendChild(txt(el("text",{x:L+4,y:B-6,"text-anchor":"start",fill:"#a9aeb4",
+      "font-size":8.5,stroke:"#fff","stroke-width":3,"paint-order":"stroke",
+      "stroke-linejoin":"round"}),spec.note));
+  }
 
   var lines={},dots={},tags={};
   ["standard","replay"].forEach(function(k,i){
@@ -1043,9 +1047,12 @@ function mountFigure(rootId,panels,key,row){
 }
 
 if(DATA.rl && DATA.rl.length){
-  mountFigure("p-passk",DATA.rl[0].panels.map(function(p){
+  mountFigure("p-passk",DATA.rl[0].panels.filter(function(p){
+    return p.title.indexOf("Pass@")===0;
+  }).map(function(p,i){
     var q={}; for(var k in p) q[k]=p[k];
-    q.H=128; return q;
+    q.H=128; if(!i) q.note="Qwen2.5-3B \u00b7 Polaris-53K \u00b7 Math";
+    return q;
   }),"passk");
   var rlCtl=mountFigure("p-rl",DATA.rl[0].panels,"rl",DATA.rl[0]);
   var rlRoot=document.getElementById("p-rl");
