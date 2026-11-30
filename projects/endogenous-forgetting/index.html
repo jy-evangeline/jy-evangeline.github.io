@@ -687,7 +687,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <footer>
   <p><strong>Endogenous Forgetting in RL Post-Training</strong></p>
-  <p>Correspondence: <a href="mailto:jingyan.s@nyu.edu">jingyan.s@nyu.edu</a>, <a href="mailto:ash.jordan@microsoft.com">ash.jordan@microsoft.com</a></p>
+  <p>Correspondence: <span data-mail data-u="jingyan.s" data-d="nyu.edu">jingyan.s [at] nyu.edu</span>, <span data-mail data-u="ash.jordan" data-d="microsoft.com">ash.jordan [at] microsoft.com</span></p>
   <p>New York University &middot; Microsoft Research NYC</p>
 </footer>
 
@@ -2333,6 +2333,14 @@ mountTV({id:"p-tvsft",start:1,box:{W:330,H:226,L:52,R:318,T:14,B:170},onModel:fu
 
 /* ---- copy bibtex ---- */
 (function(){
+  /* the footer addresses are assembled here rather than written into the
+     markup, so a scraper reading the source finds no address to harvest */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-mail]"),function(n){
+    var a=n.getAttribute("data-u")+String.fromCharCode(64)+n.getAttribute("data-d");
+    var k=document.createElement("a"); k.href="mailto:"+a; k.textContent=a;
+    n.textContent=""; n.appendChild(k);
+  });
+
   var b=document.getElementById("copybib"); if(!b) return;
   function sel(){
     try{
