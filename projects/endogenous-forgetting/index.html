@@ -1843,7 +1843,6 @@ var DECOMP_SET=null;
 
   /* --- row 1: the whole Ordered SFT stream ------------------------------ */
   add(lab(0,R1+10,"Ordered SFT"),0);
-  add(lab(0,R1+24,"the whole stream",1),0);
   for(var i=0;i<N;i++){
     add(svg.appendChild(el("rect",{x:(LX+i*tw).toFixed(2),y:R1,width:bw.toFixed(2),height:TH1,rx:2,
       fill:ORD,"fill-opacity":shade(step[i])})),0.03+0.26*(N>1?i/(N-1):0));
@@ -1860,7 +1859,6 @@ var DECOMP_SET=null;
 
   /* --- row 2: the same rollouts, opened up, with replays inserted ------- */
   add(lab(0,R2+10,"+ replay"),0.42);
-  add(lab(0,R2+24,"detail of the box",1),0.42);
   var cur=[],ins=[];
   for(var m=0;m<K;m++){
     var gi=first+m;
