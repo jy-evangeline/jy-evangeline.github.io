@@ -48,23 +48,23 @@ I am also fortunate to work with many great scholars and mentors, and I’m deep
 <div class="pub-panel" id="panel-selected" role="tabpanel" aria-labelledby="tab-selected" markdown="1">
 
 <div class='paper-box'>
+<div class='paper-box-image'><div><img src='images/papers/endogenous-forgetting.png' alt="Endogenous Forgetting in RL Post-Training" width="100%"></div></div>
+<div class='paper-box-text' markdown="1">
+
+**Endogenous Forgetting in RL Post-Training**  
+**Jingyan Shen**, [Stephanie Milani](https://stephmilani.github.io/), [Akshay Krishnamurthy](https://www.microsoft.com/en-us/research/people/akshaykr/), [Jordan T. Ash](https://www.jordantash.com/)  
+<span style="color:blue;">Preprint</span> 2026<span class="pc-links"><a href="https://arxiv.org/abs/2611.35529">Paper</a></span>
+
+</div>
+</div>
+
+<div class='paper-box'>
 <div class='paper-box-image'><div><img src='images/papers/understanding-reasoning.png' alt="Understanding Reasoning from Pretraining to Post-Training" width="100%"></div></div>
 <div class='paper-box-text' markdown="1">
 
 **Understanding Reasoning from Pretraining to Post-Training**  
 **Jingyan Shen**<sup>†</sup>, [Ang Li](https://leonlixyz.github.io/)<sup>†</sup>, [Salman Rahman](https://salmanrahman.net/), [Yifan Sun](https://yifansun99.github.io/), [Micah Goldblum](https://goldblum.github.io/), [Matus Telgarsky](https://cims.nyu.edu/~matus/), [Pavel Izmailov](https://izmailovpavel.github.io/)  
 <span style="color:blue;">NeurIPS</span> 2026; <span style="color:blue;">Pre-to-Post @ NeurIPS</span> 2026 <span style="color:red;">(Oral)</span><span class="pc-links"><a href="https://arxiv.org/abs/2607.16097">Paper</a><a href="https://github.com/pavelslab-nyu/pre2post-chess">Code</a></span>
-
-</div>
-</div>
-
-<div class='paper-box'>
-<div class='paper-box-image'><div><img src='images/papers/robust-cvar.png' alt="Adversarially Robust Control of Conditional Value-at-Risk" width="100%"></div></div>
-<div class='paper-box-text' markdown="1">
-
-**Adversarially Robust Control of Conditional Value-at-Risk via Rockafellar-Uryasev Conformal Inference**  
-[Catherine Chen](https://icme.stanford.edu/people/catherine-chen), **Jingyan Shen**, [Zhun Deng](https://www.zhundeng.org/), [Lihua Lei](https://lihualei71.github.io/)  
-<span style="color:blue;">ICML</span> 2026<span class="pc-links"><a href="https://arxiv.org/abs/2606.00320">Paper</a></span>
 
 </div>
 </div>
@@ -107,6 +107,17 @@ I am also fortunate to work with many great scholars and mentors, and I’m deep
 <div class="pub-panel" id="panel-all" role="tabpanel" aria-labelledby="tab-all" hidden>
 <h3 class="pc-year">2026</h3>
 <ul class="pc-list">
+  <li class="pc">
+    <div class="pc-side">
+      <div class="pc-fig"><img src="images/papers/endogenous-forgetting.png" alt="Endogenous Forgetting in RL Post-Training"></div>
+      <span class="pc-venue">Preprint</span>
+    </div>
+    <div>
+      <a class="pc-title" href="https://arxiv.org/abs/2611.35529">Endogenous Forgetting in RL Post-Training</a>
+      <span class="pc-authors"><b>Jingyan Shen</b>, Stephanie Milani, Akshay Krishnamurthy, Jordan T. Ash</span>
+      <span class="pc-links"><a href="https://arxiv.org/abs/2611.35529">Paper</a></span>
+    </div>
+  </li>
   <li class="pc">
     <div class="pc-side">
       <div class="pc-fig"><img src="images/papers/understanding-reasoning.png" alt="Understanding Reasoning from Pretraining to Post-Training"></div>
