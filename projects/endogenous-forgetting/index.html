@@ -664,8 +664,7 @@ mjx-container[display="true"]{margin:18px 0!important}
   <section class="section">
     <h2>More discussions</h2>
     <p>By decomposing changes in performance into attained gain and unrecovered loss, we show that forgetting can offset gains from learning and reduce solution coverage. Training on successful RL trajectories in their original temporal order leads to more forgetting than training on the same trajectories shuffled, suggesting the non-stationarity of the endogenous curriculum contributes to this forgetting. Across multiple models and reasoning tasks, successful-trajectory replay reduces unrecovered loss and learning&ndash;forgetting oscillations, achieves comparable or higher final pass@1, and preserves greater solution coverage than standard RL.</p>
-    <p>The paper covers more: additional evaluation settings across models and reasoning tasks, and alternative mitigations. We also test two natural alternatives: reference-policy KL regularization, and historical reward baselines in the spirit of DDPO. Both improve on standard RL, but neither explicitly protects previously successful rollouts, and both end with substantially greater unrecovered loss and lower pass@64 than replay despite comparable or higher attained gain. <span class="fig-src">(Paper, Section 4.5)</span></p>
-    <p>Successful-trajectory replay is a simple first step, and these findings open several directions for future work: a qualitative understanding of which prompts are most prone to forgetting; more sophisticated replay sampling that targets the prompts most vulnerable to it; other continual-RL methods adapted to post-training as complementary interventions; and validation at larger model scales.</p>
+    <p>Successful-trajectory replay is a simple first step, and these findings open several directions for future work: a qualitative understanding of which prompts are most prone to forgetting; more sophisticated replay sampling that targets the prompts most vulnerable to it; other continual-RL methods adapted to post-training as complementary interventions; and validation at larger model scales. The paper discusses these further, along with additional evaluation settings and alternative mitigations. <span class="fig-src">(Paper, Section 4.5)</span></p>
   </section>
 
   <section class="section" id="bibtex">
@@ -688,7 +687,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <footer>
   <p><strong>Endogenous Forgetting in RL Post-Training</strong></p>
-  <p>Jingyan Shen &middot; Stephanie Milani &middot; Akshay Krishnamurthy &middot; Jordan T. Ash</p>
+  <p>Correspondence: <a href="mailto:jingyan.s@nyu.edu">jingyan.s@nyu.edu</a>, <a href="mailto:ash.jordan@microsoft.com">ash.jordan@microsoft.com</a></p>
   <p>New York University &middot; Microsoft Research NYC</p>
 </footer>
 
