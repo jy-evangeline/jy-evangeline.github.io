@@ -286,10 +286,10 @@ mjx-container[display="true"]{margin:18px 0!important}
       <li><strong>(1) Oscillation between learning and forgetting.</strong> The policy may drift slowly from previously mastered prompts, which oscillate between being learned and unlearned, damaging post-training sample efficiency.</li>
       <li><strong>(2) Unrecovered loss.</strong> More severely, the policy might rapidly move so far away that it is unable to produce rewarding sequences even occasionally. Because recovery would require sampling a correct rollout, which the updated policy cannot, the model does not regain the capability.</li>
     </ul>
-    <p>We refer to both of these phenomena as <strong>endogenous forgetting</strong>, and both appear on individual test prompts.</p>
+    <p>We refer to both of these phenomena as <strong>Endogenous Forgetting</strong>, and both appear on individual test prompts.</p>
     <div class="callout">
       <span class="k">Definition</span>
-      <p>We define <strong>endogenous forgetting</strong> as the erosion of previously acquired capabilities caused by drift that the learning algorithm itself induces on the effective training distribution, even though the underlying dataset is held fixed.</p>
+      <p>We define <strong>Endogenous Forgetting</strong> as the erosion of previously acquired capabilities caused by drift that the learning algorithm itself induces on the effective training distribution, even though the underlying dataset is held fixed.</p>
     </div>
   </section>
 </div>
@@ -311,10 +311,10 @@ mjx-container[display="true"]{margin:18px 0!important}
     <p>In this paper we study two questions:</p>
     <ol class="qs">
       <li>How does the endogenous curriculum affect RL post-training?
-        <p class="tldr"><span class="k">TL;DR</span> Training on the same successful RL trajectories in temporal rather than shuffled order increases forgetting and prompt-level oscillations, even without RL-specific optimization.</p>
+        <p class="tldr"><span class="k">TL;DR</span> We propose a framework that decomposes learning and forgetting dynamics during RL training. We conduct an offline SFT experiment on rollouts collected during RL: training on the same successful trajectories in the RL-induced temporal order rather than shuffled order increases forgetting and prompt-level oscillations, even without RL-specific optimization.</p>
       </li>
       <li>How to mitigate endogenous forgetting?
-        <p class="tldr"><span class="k">TL;DR</span> Successful-trajectory replay in RL can reduce forgetting and oscillations, preserve or expand large-\(k\) solution coverage, and achieve comparable or higher final pass@1 than standard RL.</p>
+        <p class="tldr"><span class="k">TL;DR</span> Successful-trajectory replay in RL can reduce forgetting and oscillations, resulting in better performance in terms of pass@\(k\) metrics. We also provide evidence that replay sustains learning where standard RL stagnates, and enables faster learning at larger learning rates.</p>
       </li>
     </ol>
   </section>
@@ -340,7 +340,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 <div class="wrap">
   <section class="section" id="metrics">
     <h2>Measuring learning and forgetting</h2>
-    <p>Simply measuring pass@\(k\) during training masks that some prompts may experience performance degradation while overall performance increases. To disentangle these dynamics we introduce two metrics.</p>
+    <p>Aggregate final performance metrics conceal the learning dynamics for prompts. To disentangle these dynamics we introduce two metrics.</p>
     <p><strong>Decomposing learning and forgetting.</strong> Let \(m(q,t)\) be the pass@1 on prompt \(q\) at checkpoint \(t\), and \(m^\star(q,t)=\max_{\tau\le t} m(q,\tau)\) the best attained so far:</p>
     \[\mathcal G^{\mathrm{att}}(t)=\mathbb E_{q\sim\mathcal D_{\mathrm{eval}}}\!\left[m^\star(q,t)-m(q,0)\right],\qquad
       \mathcal F^{\mathrm{unrec}}(t)=\mathbb E_{q\sim\mathcal D_{\mathrm{eval}}}\!\left[m^\star(q,t)-m(q,t)\right]\]
@@ -357,17 +357,13 @@ mjx-container[display="true"]{margin:18px 0!important}
   <div class="panel" id="p-decomp">
     <div class="grid3 split" data-stab>
       <div class="cell trace">
-        <h4><span class="cell-tag">Decomposition of learning and forgetting</span></h4>
+        <h4><span class="cell-tag">Decomposition of learning and forgetting</span><span class="cell-note" style="font-weight:400;font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:14px"><span style="display:inline-flex;align-items:center;gap:6px"><i class="key" style="background:var(--faint)"></i>running peak</span><span>net <span data-d="net">0.00</span></span></span></h4>
         <svg class="chart" data-decomp viewBox="0 0 360 202" role="img" aria-label="A prompt's success probability over checkpoints with its running peak, shading attained gain and unrecovered loss"></svg>
       </div>
     </div>
-    <div class="legend" style="margin-top:10px">
-      <span><i class="key" style="background:var(--standard)"></i>m(q,&thinsp;t) = pass@1</span>
-      <span><i class="key" style="background:var(--faint)"></i>running peak</span>
-      <span>net <span data-d="net">0.00</span></span>
-      <span style="margin-left:auto"><i class="key" style="background:var(--gain)"></i>step increases \(m(q,t)\)</span>
-      <span><i class="key" style="background:var(--loss)"></i>step decreases \(m(q,t)\)</span>
-      <button class="ctl icon" data-act="replay" aria-label="Play animation" style="margin-left:12px"></button>
+    <div class="legend" style="margin-top:8px">
+      <span>one test prompt</span>
+      <button class="ctl icon" data-act="replay" aria-label="Play animation" style="margin-left:auto"></button>
     </div>
   </div>
 </div>
@@ -391,8 +387,8 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <p>Ordered SFT reaches higher final attained gains but incurs greater unrecovered loss, meaning it forgets more over the course of training than shuffled SFT.</p>
-    <p>Despite higher attained gain, Ordered SFT achieves lower final pass@1 due to greater unrecovered loss. It also shows greater degradation in solution coverage, with lower final pass@64 than Shuffled SFT. Since large-\(k\) pass@\(k\) is more sensitive to changes on low-success prompts, this suggests greater coverage loss on prompts the model solves only rarely.</p>
+    <p>Interestingly, Ordered SFT closely tracks the dynamics of RL training, with similar final performance, while Shuffled SFT exhibits different behavior. Specifically, if we look at the dynamics of learning and forgetting, Ordered SFT reaches higher final attained gains but incurs greater unrecovered loss, meaning it forgets more over the course of training than Shuffled SFT.</p>
+    <p>Due to greater unrecovered loss, Ordered SFT achieves lower final pass@1 and shows greater degradation in solution coverage, with lower final pass@64 than Shuffled SFT. Since large-\(k\) pass@\(k\) is more sensitive to changes on low-success prompts, this suggests greater coverage loss on prompts the model solves only rarely.</p>
     <p>Measuring the cumulative change in each prompt's success probability with the total variation \(V(q)\) defined above, Ordered SFT shows a longer right tail than Shuffled SFT, indicating larger accumulated oscillations in estimated prompt-level success probabilities. It also yields a smaller fraction of prompts with monotonic improvement.</p>
   </section>
 </div>
@@ -439,7 +435,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <p>Let \(\mathcal B_\tau\) denote the batch presented at step \(\tau\) of the Ordered SFT run. At checkpoint \(t\), the <em>old</em> rollouts are all batches seen previously, \(\bigcup_{\tau&lt;t}\mathcal B_\tau\), and the <em>new</em> rollouts are the current batch \(\mathcal B_t\). The two arrangements achieve similar loss on the current batch, indicating comparable fit to the new data. On the old data, Shuffled SFT keeps achieving lower loss but Ordered SFT's loss flattens and creeps up: it loses fit to the solutions it has already trained on.</p>
+    <p>We next examine forgetting directly at the level of training rollouts, by tracking how the model's loss changes on solutions encountered in the SFT stream. At each checkpoint we compare the loss on the <em>old</em> rollouts, every batch the model has already been trained on, with the loss on the <em>new</em> rollouts, the batch it is training on now. The two arrangements achieve similar loss on the current batch, indicating comparable fit to the new data. On the old data, Shuffled SFT keeps achieving lower loss but Ordered SFT's loss flattens and creeps up: it loses fit to the solutions it has already trained on.</p>
   </section>
 </div>
 
@@ -461,8 +457,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <h3>Mitigating endogenous forgetting in Ordered SFT with replay</h3>
-    <p>While Shuffled SFT reduces forgetting, its random ordering requires access to rollouts from future steps and is therefore infeasible in a real, online training scenario. Instead, experience replay, a common method in continual learning and RL used to remedy catastrophic forgetting, offers a natural way to retain access to earlier successes by mixing historical rollouts with current ones.</p>
+    <p>However, while Shuffled SFT reduces forgetting, its random ordering requires access to rollouts from future steps and is therefore infeasible in a real, online training scenario. Instead, experience replay, a common method in continual learning and RL used to remedy catastrophic forgetting, offers a practical way to retain access to earlier successes by mixing historical rollouts with current ones. This also gives us a natural way to address the non-stationarity, and we test whether this works in the Ordered SFT setting.</p>
   </section>
 </div>
 
@@ -477,19 +472,20 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <p><strong>Replay reduces forgetting and improves solution coverage.</strong> Replay consistently reduces \(\mathcal F^{\mathrm{unrec}}\) across all six settings, similar to the benefits of Shuffled SFT <span class="fig-src">(Paper, Table 2)</span>. Revisiting these examples reinforces previously learned solutions and provides a learning signal to prevent capabilities from being forgotten.</p>
+    <p>We find that replay in SFT can consistently reduce unrecovered loss, similar to the benefits of Shuffled SFT. We provide more details in the paper <span class="fig-src">(Paper, Section 3.2 and Table 2)</span>. Revisiting these examples reinforces previously learned solutions and provides a learning signal to prevent capabilities from being forgotten.</p>
     <div class="callout">
       <span class="k">Takeaway</span>
-      <p>The policy-induced non-stationary data distribution can induce endogenous forgetting. It increases unrecovered loss and learning&ndash;forgetting oscillations, weakens retention of earlier successful rollouts, and hurts downstream performance. Importantly, these effects persist even without RL optimization, suggesting that the endogenous curriculum alone can drive forgetting.</p>
+      <p>The endogenous curriculum can drive forgetting even without RL optimization. It increases unrecovered loss and learning&ndash;forgetting oscillations, and hurts downstream performance. Conversely, removing its temporal ordering reduces forgetting and preserves greater coverage, motivating interventions to mitigate this induced non-stationarity during RL training.</p>
     </div>
   </section>
 
   <section class="section" id="replay">
     <h2>Mitigating endogenous forgetting in on-policy training</h2>
+    <p>Building on the findings from our SFT experiments, we now investigate whether successful-trajectory replay can also reduce forgetting and improve generalization in on-policy RL.</p>
     <h3>Methodology: successful-trajectory replay</h3>
     <p>We store verified successful trajectories in a buffer \(\mathcal{M}_t\) and, motivated by self-imitation learning, add a token-normalized log-likelihood term to the on-policy objective:</p>
     \[\mathcal J^{\mathrm{RR}}_t(\theta)=\mathcal J_t(\theta)+\lambda\,\mathbb E_{(q,o^+)\sim\nu_t}\!\left[\frac{1}{|o^+|}\sum_{\ell=1}^{|o^+|}\log\pi_\theta\!\left(o^+_\ell\mid q,o^+_{<\ell}\right)\right]\]
-    <p>The first term learns from current on-policy trajectories; the second maintains the likelihood of previously discovered correct ones. Importantly this is a supervised maximum-likelihood update rather than an off-policy policy-gradient update, avoiding high-variance, importance-weighted gradients on stale trajectories.</p>
+    <p>The first term \(\mathcal J_t(\theta)\) is the current on-policy update objective, for example the GRPO objective evaluated on the on-policy batch at step \(t\); the second maintains the likelihood of previously discovered correct trajectories. Importantly this is a supervised maximum-likelihood update rather than an off-policy policy-gradient update, avoiding high-variance, importance-weighted gradients on stale trajectories.</p>
   </section>
 
   <section class="section" data-sub id="results">
@@ -1235,7 +1231,7 @@ var DECOMP_SET=null;
     {q:QUAL[4],tag:"Monotonic improvement",
      note:"Learned once and never lost"},
     {q:QUAL[5],tag:"Learning–forgetting oscillation",
-     note:"Learned and lost repeatedly"}
+     note:"Learned and lost repeatedly",osc:true}
   ];
   var cells=[];
   CASES.forEach(function(C){
@@ -1243,13 +1239,11 @@ var DECOMP_SET=null;
     var cell=document.createElement("div"); cell.className="cell trace";
     var h4=document.createElement("h4");
     var tg=document.createElement("span"); tg.className="cell-tag"; tg.textContent=C.tag; h4.appendChild(tg);
-    var sb=document.createElement("span"); sb.className="cell-sub";
-    sb.textContent="one test prompt"; h4.appendChild(sb);
     var nt=document.createElement("span"); nt.className="cell-note";
     nt.textContent=C.note; h4.appendChild(nt);
     cell.appendChild(h4);
 
-    var W=320,H=182,L=46,R=312,T=14,B=128;
+    var W=320,H=198,L=46,R=312,T=14,B=128;
     var svg=el("svg",{"class":"chart",viewBox:"0 0 "+W+" "+H,role:"img"});
     svg.setAttribute("aria-label",C.tag+" — "+C.note);
     var xs=s.map(function(p){return p[0];});
@@ -1279,17 +1273,22 @@ var DECOMP_SET=null;
       d=s[i][1]-s[i-1][1]; run+=Math.abs(d);
       var ln=el("line",{x1:X(s[i-1][0]).toFixed(1),y1:Y(s[i-1][1]).toFixed(1),
         x2:X(s[i][0]).toFixed(1),y2:Y(s[i][1]).toFixed(1),
-        stroke:d<0?DN:UP,"stroke-width":1.8,"stroke-linecap":"round",opacity:0});
+        stroke:UP,"stroke-width":1.8,"stroke-linecap":"round",opacity:0});
       svg.appendChild(ln); segs.push(ln); cum.push(run/100);
     }
     var dot=el("circle",{r:2.8,fill:"#1d1d1f",cx:X(s[0][0]).toFixed(1),cy:Y(s[0][1]).toFixed(1),opacity:0});
     svg.appendChild(dot);
     var net=Math.abs(s[s.length-1][1]-s[0][1])/100;
-    var vlab=txt(el("text",{x:L,y:H-5,fill:"#1d1d1f","font-size":13.5,"font-weight":600,
+    svg.appendChild(el("rect",{x:L-7,y:H-34,width:110,height:18,rx:3,
+      fill:C.osc?DN:UP,"fill-opacity":.08,
+      stroke:C.osc?DN:UP,"stroke-width":1,"stroke-opacity":.55}));
+    var vlab=txt(el("text",{x:L,y:H-21,fill:"#1d1d1f","font-size":13.5,"font-weight":600,
       "font-family":MONO}),"V(q) = 0.00");
     svg.appendChild(vlab);
-    svg.appendChild(txt(el("text",{x:R,y:H-5,"text-anchor":"end",fill:"#8a8f96","font-size":11,
+    svg.appendChild(txt(el("text",{x:R,y:H-21,"text-anchor":"end",fill:"#8a8f96","font-size":11,
       "font-family":MONO}),"|m(q,T) − m(q,0)| = "+net.toFixed(2)));
+    if(C.osc) svg.appendChild(txt(el("text",{x:L,y:H-5,fill:DN,"font-size":11,
+      "font-weight":600}),"more oscillations!"));
     cell.appendChild(svg); host.appendChild(cell);
     cells.push({segs:segs,cum:cum,vlab:vlab,dot:dot,s:s,X:X,Y:Y});
   });
@@ -1339,8 +1338,8 @@ var DECOMP_SET=null;
   svg.appendChild(base);
   svg.appendChild(txt(el("text",{x:13,y:(TOP+BOT)/2,"text-anchor":"middle","font-size":11,
     fill:"#8a8f96",transform:"rotate(-90 13 "+((TOP+BOT)/2)+")"}),"pass@1"));
-  svg.appendChild(txt(el("text",{x:R,y:BOT+20,"text-anchor":"end",fill:"#8a8f96","font-size":11,
-    "font-family":MONO}),"evaluation checkpoint"));
+  svg.appendChild(txt(el("text",{x:(L+R)/2,y:BOT+20,"text-anchor":"middle",fill:"#8a8f96",
+    "font-size":11}),"training step t"));
 
   var bandG=el("rect",{fill:"#2f7a52","fill-opacity":.22,x:0,y:0,width:0,height:0});
   var bandF=el("rect",{fill:"#b4402a","fill-opacity":.22,x:0,y:0,width:0,height:0});
