@@ -505,15 +505,12 @@ mjx-container[display="true"]{margin:18px 0!important}
 </div>
 
 <div class="wide">
-  <div class="panel" id="p-rl">
+  <div class="panel" id="p-rl" data-static>
     <div class="panel-head">
       <div>
         <p class="panel-title">Replay reduces unrecovered loss and improves final performance</p>
       </div>
       <div class="ctrls">
-        <button class="ctl icon" data-act="play" aria-label="Play animation"></button>
-        <input id="rl-t" type="range" min="0" max="1000" value="1000" step="1" aria-label="Training step">
-        <span class="ctl-read">step <span data-rl="step">0</span></span>
         <span class="legend">
           <span><i class="key" style="background:var(--standard)"></i>Standard RL</span>
           <span><i class="key" style="background:var(--replay)"></i>Replay</span>
@@ -528,7 +525,7 @@ mjx-container[display="true"]{margin:18px 0!important}
         <svg class="chart" data-tv viewBox="0 0 330 196" role="img" aria-label="Density of per-prompt total variation for standard RL and replay, with a movable threshold that reports the share of prompts above it."></svg>
         <p class="sub-chart-cap">share with \(V(q)>\)<span data-tv="cut" class="tt">1.00</span>:
           <b style="color:var(--standard)" data-tv="std">0%</b> vs
-          <span style="display:inline-block;vertical-align:top;width:3.4em;white-space:nowrap"><b style="color:var(--replay);border:1px solid var(--replay);border-radius:3px;padding:0 5px" data-tv="rep">0%</b><span style="display:block;color:var(--replay);font-weight:600">less oscillations!</span></span></p>
+          <span style="display:inline-block;vertical-align:top;width:3.4em;white-space:nowrap"><b style="color:var(--replay);border:1px solid var(--replay);border-radius:3px;padding:0 5px" data-tv="rep">0%</b><span style="display:block;color:var(--replay);font-weight:600;margin-left:-6px">less oscillations!</span></span></p>
       </div>
     </div>
   </div>
@@ -572,16 +569,12 @@ mjx-container[display="true"]{margin:18px 0!important}
 </div>
 
 <div class="wide">
-  <div class="panel" id="p-passk">
+  <div class="panel" id="p-passk" data-static>
     <div class="panel-head">
       <div>
         <p class="panel-title">Replay improves performance and preserves coverage during prolonged training</p>
-        <p class="panel-sub">Test pass@1 and pass@128, played through training. Qwen2.5-3B &middot; <span class="tt">Math</span>; the other settings are in the paper. <span class="fig-src">(Paper, Figure 5)</span></p>
       </div>
       <div class="ctrls">
-        <button class="ctl icon" data-act="play" aria-label="Play animation"></button>
-        <input id="passk-t" type="range" min="0" max="1000" value="1000" step="1" aria-label="Training step">
-        <span class="ctl-read">step <span data-passk="step">0</span></span>
         <span class="legend">
           <span><i class="key" style="background:var(--standard)"></i>Standard RL</span>
           <span><i class="key" style="background:var(--replay)"></i>Replay</span>
@@ -589,6 +582,7 @@ mjx-container[display="true"]{margin:18px 0!important}
       </div>
     </div>
     <div class="grid2" data-passk="grid"></div>
+    <p class="fig-src" style="margin:8px 0 0;font-size:.72rem">Qwen2.5-3B &middot; Polaris-53K &middot; <span class="tt">Math</span></p>
   </div>
 </div>
 
@@ -764,9 +758,14 @@ try{ DATA=JSON.parse(document.getElementById("figdata").textContent); }catch(e){
    Data are the paper's own curves, read out of the figure PDFs.
    ============================================================ */
 function makePanel(host,spec){
-  var W=256,H=158,L=40,R=W-36,T=14,B=H-30;
+  var W=256,H=spec.H||158,L=40,R=W-36,T=14,B=H-30;
   var wrap=document.createElement("div"); wrap.className="cell";
-  var h=document.createElement("h4"); h.textContent=spec.title; wrap.appendChild(h);
+  var h=document.createElement("h4"); h.textContent=spec.title;
+  if(spec.sub){
+    var hs=document.createElement("span"); hs.className="cell-sub";
+    hs.textContent="\u00a0 "+spec.sub; h.appendChild(hs);
+  }
+  wrap.appendChild(h);
   var svg=el("svg",{class:"chart",viewBox:"0 0 "+W+" "+H,role:"img"});
   svg.setAttribute("aria-label",spec.title);
   wrap.appendChild(svg); host.appendChild(wrap);
@@ -906,7 +905,7 @@ function makeDecompCell(host,arm,p1,gg,ff,x0,x1,y0,y1){
   /* the loss readout and its marker share one column, so the marker lands
      directly under the number without moving the other two */
   var lcol=document.createElement("span");
-  lcol.style.cssText="display:inline-block;vertical-align:top;width:5.5em;white-space:nowrap";
+  lcol.style.cssText="display:inline-block;vertical-align:top;width:6.3em;white-space:nowrap";
   var mk=document.createElement("span");
   mk.style.cssText="display:block;color:#b4402a;font-weight:600";
   mk.textContent="less forgetting!";
@@ -1044,8 +1043,9 @@ function mountFigure(rootId,panels,key,row){
 }
 
 if(DATA.rl && DATA.rl.length){
-  mountFigure("p-passk",DATA.rl[0].panels.filter(function(p){
-    return p.title.indexOf("Pass@")===0;
+  mountFigure("p-passk",DATA.rl[0].panels.map(function(p){
+    var q={}; for(var k in p) q[k]=p[k];
+    q.H=128; return q;
   }),"passk");
   var rlCtl=mountFigure("p-rl",DATA.rl[0].panels,"rl",DATA.rl[0]);
   var rlRoot=document.getElementById("p-rl");
@@ -1190,7 +1190,7 @@ function traceCell(host,spec,opts){
   yl.setAttribute("transform","rotate(-90 "+(L-34)+" "+((T+B)/2)+")");
   svg.appendChild(yl);
   if(opts.subInChart){
-    svg.appendChild(txt(el("text",{x:L+4,y:B-7,"text-anchor":"start",fill:"#8a8f96","font-size":11,
+    svg.appendChild(txt(el("text",{x:L+4,y:B-7,"text-anchor":"start",fill:"#8a8f96","font-size":9.5,
       stroke:"#fff","stroke-width":3,"paint-order":"stroke","stroke-linejoin":"round"}),spec.sub));
   }
 
@@ -2186,7 +2186,7 @@ function mountTV(cfg){
   });
   slider.addEventListener("input",function(){ draw(+slider.value/100); });
   draw(1);
-  if(!reduce && window.IntersectionObserver){
+  if(!reduce && !cfg.noIntro && window.IntersectionObserver){
     var seen=false;
     var io=new IntersectionObserver(function(es){ es.forEach(function(e){
       if(e.isIntersecting&&!seen){
@@ -2200,7 +2200,7 @@ function mountTV(cfg){
   }
 }
 
-mountTV({id:"p-tv",data:TV,keys:["standard","replay"],start:1,
+mountTV({id:"p-tv",data:TV,keys:["standard","replay"],start:1,noIntro:true,
   box:{W:330,H:196,L:52,R:318,T:14,B:146}});
 
 var MONO_SET=null;
