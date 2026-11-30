@@ -277,7 +277,7 @@ mjx-container[display="true"]{margin:18px 0!important}
   <section class="section" id="overview" style="border-top:0">
     <p class="lead">RL can drive rapid improvements in model performance. But could the curriculum it creates also undermine that progress? In on-policy RL, the evolving model shapes the data it learns from, creating an endogenous curriculum. We investigate how this curriculum can erode capabilities inherited from pretraining or acquired during RL itself, and how the resulting forgetting can undermine training stability and limit further progress.</p>
     <p>Degradation of previously acquired capabilities is reminiscent of <em>catastrophic forgetting</em>, studied extensively within the context of continual learning (<a href="https://arxiv.org/abs/1802.07569">Parisi et al., 2019</a>). This literature considers a model trained on tasks in sequence, such that optimization on the current dataset deteriorates the model's capability on preceding tasks (<a href="https://doi.org/10.1016/S0079-7421(08)60536-8">McCloskey &amp; Cohen, 1989</a>). As such, catastrophic forgetting is an <em>exogenous</em> phenomenon, a consequence of fitting parameters on a user-specified task sequence.</p>
-    <p>This paper considers a more subtle version of forgetting in language model post-training, occurring even when RL is carried out on a fixed training dataset, with prompts drawn i.i.d. at each optimization step. Even in this benign setting, the on-policy nature of RL induces non-stationarity. That is, both the distribution of prompts receiving a training signal and the distribution of responses being reinforced are policy-dependent. This induces an <strong>endogenous curriculum</strong>, skewing the effective training distribution in a way that can degrade model capabilities.</p>
+    <p>This work considers a more subtle version of forgetting in language model post-training, occurring even when RL is carried out on a fixed training dataset, with prompts drawn i.i.d. at each optimization step. Even in this benign setting, the on-policy nature of RL induces non-stationarity. That is, both the distribution of prompts receiving a training signal and the distribution of responses being reinforced are policy-dependent. This induces an <strong>endogenous curriculum</strong>, skewing the effective training distribution in a way that can degrade model capabilities.</p>
   </section>
 </div>
 
@@ -297,7 +297,6 @@ mjx-container[display="true"]{margin:18px 0!important}
       <li><strong>(1) Oscillation between learning and forgetting.</strong> The policy may drift slowly from previously mastered prompts, which oscillate between being learned and unlearned, damaging post-training sample efficiency.</li>
       <li><strong>(2) Unrecovered loss.</strong> More severely, the policy might rapidly move so far away that it is unable to produce rewarding sequences even occasionally. Because recovery would require sampling a correct rollout, which the updated policy cannot, the model does not regain the capability.</li>
     </ul>
-    <p>We refer to both of these phenomena as <strong>Endogenous Forgetting</strong>, and both appear on individual test prompts.</p>
     <div class="callout">
       <span class="k">Definition</span>
       <p>We define <strong>Endogenous Forgetting</strong> as the erosion of previously acquired capabilities caused by drift that the learning algorithm itself induces on the effective training distribution, even though the underlying dataset is held fixed.</p>
@@ -319,13 +318,13 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <p>In this paper we study two questions:</p>
+    <p>In this work we study two questions:</p>
     <ol class="qs">
       <li>How does the endogenous curriculum affect RL post-training?
         <p class="tldr"><span class="k">TL;DR</span> We propose a framework that decomposes learning and forgetting dynamics during RL training. We conduct an offline SFT experiment on rollouts collected during RL: training on the same successful trajectories in the RL-induced temporal order rather than shuffled order increases forgetting and prompt-level oscillations, even without RL-specific optimization.</p>
       </li>
       <li>How to mitigate endogenous forgetting?
-        <p class="tldr"><span class="k">TL;DR</span> Successful-trajectory replay in RL can reduce forgetting and oscillations, resulting in better performance in terms of pass@\(k\) metrics. We also provide evidence that replay sustains learning where standard RL stagnates, and enables faster learning at larger learning rates by suppressing the oscillations.</p>
+        <p class="tldr"><span class="k">TL;DR</span> Successful-trajectory replay in RL can reduce forgetting and oscillations, sustain learning where standard RL stagnates, resulting in better performance in terms of pass@\(k\) metrics. We further examine how forgetting interacts with training hyperparameters, the learning rate in particular: larger updates amplify the oscillations and collapse standard RL, whereas replay suppresses them and enables faster learning at larger learning rates.</p>
       </li>
     </ol>
   </section>
@@ -334,7 +333,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 <div class="wrap">
   <section class="section" id="curriculum">
     <h2>Endogenous non-stationarity in RL post-training</h2>
-    <p>In GRPO, a group of \(G\) rollouts for one prompt is scored by the group-relative advantage</p>
+    <p>In GRPO (<a href="https://arxiv.org/abs/2402.03300">Shao et al., 2024</a>), a group of \(G\) rollouts for one prompt is scored by the group-relative advantage</p>
     \[\hat A_i = R(q,o_i) - \tfrac{1}{G}\sum\nolimits_{j=1}^{G} R(q,o_j),\]
     <p>so under binary rewards an <em>all-correct</em> group and an <em>all-incorrect</em> group both give \(\operatorname{Var}(R(q,o_i))=0\) and provide no policy-gradient signal. Writing the distribution over \(q,\mathbf{o}\) that contributes non-zero gradient:</p>
     \[\mu_t(q,\mathbf{o})\;\propto\;\mathcal{D}_{\mathrm{tr}}(q)\prod_{i=1}^{G}\pi_t(o_i\mid q)\,\mathbf{1}\!\left[\operatorname{Var}\!\left(R(q,o_i)\right)>0\right]\]
@@ -468,7 +467,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <p>However, while Shuffled SFT reduces forgetting, its random ordering requires access to rollouts from future steps and is therefore infeasible in a real, online training scenario. Instead, experience replay, a common method in continual learning and RL used to remedy catastrophic forgetting, offers a practical way to retain access to earlier successes by mixing historical rollouts with current ones. This also gives us a natural way to address the non-stationarity, and we test whether this works in the Ordered SFT setting.</p>
+    <p>However, while Shuffled SFT reduces forgetting, its random ordering requires access to rollouts from future steps and is therefore infeasible in a real, online training scenario. Instead, experience replay, a common method in continual learning and RL used to remedy catastrophic forgetting (<a href="https://arxiv.org/abs/1811.11682">Rolnick et al., 2019</a>), offers a practical way to retain access to earlier successes by mixing historical rollouts with current ones. This also gives us a natural way to address the non-stationarity, and we test whether this works in the Ordered SFT setting.</p>
   </section>
 </div>
 
@@ -494,7 +493,7 @@ mjx-container[display="true"]{margin:18px 0!important}
     <h2>Mitigating endogenous forgetting in on-policy training</h2>
     <p>Building on the findings from our SFT experiments, we now investigate whether successful-trajectory replay can also reduce forgetting and improve generalization in on-policy RL.</p>
     <h3>Methodology: successful-trajectory replay</h3>
-    <p>We store verified successful trajectories in a buffer \(\mathcal{M}_t\), and at step \(t\) we let \(\nu_t\) denote the sampling distribution over entries in \(\mathcal{M}_t\). Motivated by self-imitation learning, we add a token-normalized log-likelihood term to the on-policy objective:</p>
+    <p>We store verified successful trajectories in a buffer \(\mathcal{M}_t\), and at step \(t\) we let \(\nu_t\) denote the sampling distribution over entries in \(\mathcal{M}_t\). Motivated by self-imitation learning (<a href="https://arxiv.org/abs/1806.05635">Oh et al., 2018</a>), we add a token-normalized log-likelihood term to the on-policy objective:</p>
     \[\mathcal J^{\mathrm{RR}}_t(\theta)=\mathcal J_t(\theta)+\lambda\,\mathbb E_{(q,o^+)\sim\nu_t}\!\left[\frac{1}{|o^+|}\sum_{\ell=1}^{|o^+|}\log\pi_\theta\!\left(o^+_\ell\mid q,o^+_{<\ell}\right)\right]\]
     <p>The first term \(\mathcal J_t(\theta)\) is the current on-policy update objective, for example the GRPO objective evaluated on the on-policy batch at step \(t\); the second maintains the likelihood of previously discovered correct trajectories. Importantly this is a supervised maximum-likelihood update rather than an off-policy policy-gradient update, avoiding high-variance, importance-weighted gradients on stale trajectories.</p>
   </section>
@@ -623,7 +622,7 @@ mjx-container[display="true"]{margin:18px 0!important}
     <h2>Efficiency benefits of replay</h2>
     <p>As observed <a href="#results">above</a>, training oscillates between learning and forgetting. Intuitively, larger updates may amplify these oscillations, making previously learned solutions too unlikely to sample within the finite sampling budget. Smaller learning rates may stabilize training but also slow learning. We therefore investigate whether replay can support larger learning rates than standard RL, with KL regularization as an additional baseline, by sweeping the learning rate from \(6\times10^{-7}\) to \(6\times10^{-6}\).</p>
     <p>Standard RL collapses at learning rates of \(3\times10^{-6}\) and \(6\times10^{-6}\). KL regularization does not consistently prevent collapse, whereas replay remains stable and continues improving. By using a larger learning rate, replay reaches the performance frontier earlier and ultimately outperforms standard RL.</p>
-    <p>The learning and forgetting dynamics help explain why replay is more effective than simply restricting policy changes. KL regularization substantially constrains both attained gain and unrecovered loss, but does not necessarily yield less forgetting: KL at \(3\times10^{-6}\) attains lower gain and higher unrecovered loss than replay at \(6\times10^{-6}\). Replay keeps unrecovered loss low while continuing to learn, allowing larger updates to translate into sustained performance improvements. <span class="fig-src">(Paper, Section 4.4)</span></p>
+    <p>The learning and forgetting dynamics help explain why replay is more effective than simply restricting policy changes. Across the sweep, within each method, runs at larger learning rates accumulate greater unrecovered loss: the larger the update, the more forgetting. KL regularization substantially constrains both attained gain and unrecovered loss, but does not necessarily yield less forgetting: KL at \(3\times10^{-6}\) attains lower gain and higher unrecovered loss than replay at \(6\times10^{-6}\). Replay keeps unrecovered loss low while continuing to learn, allowing larger updates to translate into sustained performance improvements. <span class="fig-src">(Paper, Section 4.4)</span></p>
   </section>
 </div>
 
