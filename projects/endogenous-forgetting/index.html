@@ -473,7 +473,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <p>We next examine forgetting directly at the level of training rollouts, by tracking how the model's loss changes on solutions encountered in the SFT stream. We use the standard SFT loss, the cross-entropy \(\mathcal{L}_{\mathrm{SFT}}(\theta;\mathcal{B})=-\frac{1}{|\mathcal{B}|}\sum_{(q,o)\in\mathcal{B}}\log\pi_\theta(o\mid q)\) for a minibatch \(\mathcal{B}\). At each checkpoint we compare it on the <em>old</em> rollouts, every batch the model has already been trained on, with the <em>new</em> rollouts, the batch it is training on now. The two arrangements achieve similar loss on the current batch, indicating comparable fit to the new data. On the old data, Shuffled SFT keeps achieving lower loss but Ordered SFT's loss flattens and creeps up: it loses fit to the solutions it has already trained on.</p>
+    <p>We next examine forgetting directly at the level of training rollouts, by tracking how the model's loss changes on solutions encountered in the SFT stream. We measure the standard SFT loss, the cross-entropy on a minibatch of rollouts. At each checkpoint we compare it on the <em>old</em> rollouts, every batch the model has already been trained on, with the <em>new</em> rollouts, the batch it is training on now. The two arrangements achieve similar loss on the current batch, indicating comparable fit to the new data. On the old data, Shuffled SFT keeps achieving lower loss but Ordered SFT's loss flattens and creeps up: it loses fit to the solutions it has already trained on.</p>
   </section>
 </div>
 
@@ -690,8 +690,8 @@ mjx-container[display="true"]{margin:18px 0!important}
 
   <section class="section">
     <h2>More discussions</h2>
-    <p>By decomposing changes in performance into attained gain and unrecovered loss, we show that forgetting can offset gains from learning and reduce solution coverage. Training on successful RL trajectories in their original temporal order leads to more forgetting than training on the same trajectories shuffled, suggesting the non-stationarity of the endogenous curriculum contributes to this forgetting. Across multiple models and reasoning tasks, successful-trajectory replay reduces unrecovered loss and learning&ndash;forgetting oscillations, achieves comparable or higher final pass@1, and preserves greater solution coverage than standard RL.</p>
-    <p>Successful-trajectory replay is a simple first step, and these findings open several directions for future work: a qualitative understanding of which prompts are most prone to forgetting; more sophisticated replay sampling that targets the prompts most vulnerable to it; other continual-RL methods adapted to post-training as complementary interventions; and validation at larger model scales. The paper discusses these further, along with additional evaluation settings and alternative mitigations. <span class="fig-src">(Paper, Section 4.5)</span></p>
+    <p>In the paper we report results on more evaluation settings across different reasoning domains. We also examine whether other approaches can mitigate endogenous forgetting, and how their mechanisms complement or differ from successful-trajectory replay. For example, reference-policy KL regularization uses reverse KL to constrain the policy toward a reference policy, typically the base model, and therefore only preserves behaviors already represented by that model. Another alternative is to improve the estimation of the advantage baseline: a history-based baseline that estimates the expected reward from a window of past observations for each prompt can reduce the zero-advantage updates caused by sampling an all-correct or all-incorrect group under a small rollout budget. However, changing the baseline does not explicitly protect previously successful rollouts. <span class="fig-src">(Paper, Section 4.5)</span></p>
+    <p>Also, we believe that successful-trajectory replay is a simple mitigation, and these findings open several directions for future work: a qualitative understanding of which prompts are most prone to forgetting, more sophisticated replay sampling that targets the prompts most vulnerable to it, other continual-RL methods adapted to post-training as complementary interventions, and validation at larger model scales.</p>
   </section>
 
   <section class="section" id="bibtex">
@@ -1775,7 +1775,7 @@ var DECOMP_SET=null;
     svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
     svg.appendChild(txt(el("text",{x:(L+R)/2,y:H-4,"text-anchor":"middle",fill:"#5f6368",
       "font-size":12.5}),"SFT step  t"));
-    var yl=txt(el("text",{x:L-36,y:(T+B)/2,"text-anchor":"middle",fill:"#5f6368","font-size":12.5}),"SFT loss");
+    var yl=txt(el("text",{x:L-36,y:(T+B)/2,"text-anchor":"middle",fill:"#5f6368","font-size":12.5}),"CE loss");
     yl.setAttribute("transform","rotate(-90 "+(L-36)+" "+((T+B)/2)+")");
     svg.appendChild(yl);
     /* the gap between the two arrangements, shaded, so the figure itself
