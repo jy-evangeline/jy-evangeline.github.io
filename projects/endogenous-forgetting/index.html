@@ -1929,7 +1929,20 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
   var g=el("g",{}); svg.appendChild(g);
   var mode="sweep", TMAX=3000;
 
-  function clear(){ while(g.firstChild) g.removeChild(g.firstChild); }
+  /* every pixel a drawn curve (or a fixed caption) covers, so labels can dodge it */
+  var CURVE=[];
+  function clear(){ while(g.firstChild) g.removeChild(g.firstChild); CURVE=[]; }
+  function feed(px){
+    for(var i=1;i<px.length;i++){
+      var a=px[i-1],b=px[i];
+      var n=Math.max(1,Math.ceil(Math.sqrt(Math.pow(b[0]-a[0],2)+Math.pow(b[1]-a[1],2))/4));
+      for(var j=0;j<=n;j++) CURVE.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);
+    }
+    if(px.length===1) CURVE.push(px[0]);
+  }
+  function block(x0,y0,x1,y1){
+    for(var x=x0;x<=x1;x+=5) for(var y=y0;y<=y1;y+=4) CURVE.push([x,y]);
+  }
 
   function ax(box,xt,yt,x0,x1,y0,y1,xlab,ylab){
     var L=box[0],R=box[1],T=box[2],B=box[3];
@@ -1964,24 +1977,58 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
       "font-weight":600}),n+"· "+t));
   }
 
-  /* stack value labels in the vertical order of the points they name */
-  function tips(items,B,T){
-    items.sort(function(a,b){return a.y-b.y;});
-    var GAP=11,prev=-1e9;
-    items.forEach(function(it){ it.ty=Math.max(it.y,prev+GAP); prev=it.ty; });
-    var over=prev-(B-2); if(over>0) items.forEach(function(it){ it.ty-=over; });
-    items.forEach(function(it){
-      g.appendChild(txt(el("text",{x:(it.x+6).toFixed(1),y:(Math.max(it.ty,T+6)+3.2).toFixed(1),
-        fill:it.c,"font-size":9.5,"font-family":MONO,"text-anchor":"start"}),it.s));
+  /* Put each label in the first free spot around its point: nothing may sit on
+     another label, on a drawn curve, or outside the panel. Two passes, so a label
+     placed early can still move once its neighbours have found a home. */
+  var CAND=[[7,3.2,"start"],[7,-7,"start"],[7,13,"start"],
+            [-7,3.2,"end"],[-7,-7,"end"],[-7,13,"end"],
+            [7,-17,"start"],[7,23,"start"],[-7,-17,"end"],[-7,23,"end"],
+            [7,-27,"start"],[7,33,"start"],[-7,-27,"end"],[-7,33,"end"],
+            [7,-37,"start"],[-7,-37,"end"]];
+  function tips(items,B,T,lim){
+    if(!items.length) return;
+    var CW=5.7, UP=7.4, DN=2.4;
+    lim=lim||[6,636,T-16,B+2];
+    var boxes=new Array(items.length), picks=new Array(items.length), pass, i;
+    function place(idx){
+      var it=items[idx], w=it.s.length*CW, best=null, bs=1e9;
+      for(var c0=0;c0<CAND.length;c0++){
+        var c=CAND[c0], x0;
+        if(c[2]==="end") x0=it.x+c[0]-w;
+        else if(c[2]==="middle") x0=it.x+c[0]-w/2;
+        else x0=it.x+c[0];
+        var bx=[x0-1.5,it.y+c[1]-UP,x0+w+1.5,it.y+c[1]+DN], sc=c0*0.6, j, hit=0;
+        if(bx[0]<lim[0]||bx[2]>lim[1]||bx[1]<lim[2]||bx[3]>lim[3]) sc+=90;
+        for(j=0;j<boxes.length;j++){
+          var o=boxes[j];
+          if(j===idx||!o) continue;
+          if(bx[0]<o[2]-1&&bx[2]>o[0]+1&&bx[1]<o[3]-1&&bx[3]>o[1]+1) sc+=35;
+        }
+        for(j=0;j<CURVE.length;j++){
+          var q=CURVE[j];
+          if(q[0]>=bx[0]&&q[0]<=bx[2]&&q[1]>=bx[1]&&q[1]<=bx[3]&&++hit>8) break;
+        }
+        sc+=hit*3;
+        if(sc<bs){ bs=sc; best={c:c,bx:bx}; }
+      }
+      boxes[idx]=best.bx; picks[idx]=best.c;
+    }
+    for(pass=0;pass<2;pass++) for(i=0;i<items.length;i++) place(i);
+    items.forEach(function(it,k){
+      g.appendChild(txt(el("text",{x:(it.x+picks[k][0]).toFixed(1),
+        y:(it.y+picks[k][1]).toFixed(1),fill:it.c,"font-size":9.5,
+        "font-family":MONO,"text-anchor":picks[k][2]}),it.s));
     });
   }
 
   function drawRun(A,ln,t,width,opacity){
     var pts=[],last=null;
     ln.pts.forEach(function(p){
-      if(p[0]<=t){ pts.push(A.X(p[0]).toFixed(1)+","+A.Y(p[1]).toFixed(1)); last=p; }
+      if(p[0]<=t){ pts.push([A.X(p[0]),A.Y(p[1])]); last=p; }
     });
-    if(!last){ last=ln.pts[0]; pts.push(A.X(last[0]).toFixed(1)+","+A.Y(last[1]).toFixed(1)); }
+    if(!last){ last=ln.pts[0]; pts.push([A.X(last[0]),A.Y(last[1])]); }
+    if(opacity>=1) feed(pts);
+    pts=pts.map(function(q){ return q[0].toFixed(1)+","+q[1].toFixed(1); });
     var o=el("polyline",{fill:"none",stroke:COL[ln.m],"stroke-width":width,points:pts.join(" "),
       "stroke-linejoin":"round","stroke-linecap":"round"});
     if(opacity<1) o.setAttribute("stroke-opacity",opacity);
@@ -2039,12 +2086,13 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
   };
 
   views.trade=function(u){
-    var t=TMAX*u, BX=[70,566,28,158];
+    var t=TMAX*u, BX=[150,498,22,162];
     var A=ax(BX,[0,3,6,9,12,15],[0,4,8,12,16],0,15.2,0,16.6,
-      "unrecovered loss  Fᵘⁿʳᵉᶜ (pp)  —  better ←",
+      "unrecovered loss  Fᵘⁿʳᵉᶜ (pp)",
       "attained gain  Gᵃᵗᵗ (pp)");
     g.appendChild(txt(el("text",{x:BX[0]+8,y:BX[2]+13,fill:"#2f7a52","font-size":12.5,
       "font-weight":600}),"↖ learns more, forgets less"));
+    block(BX[0]+6,BX[2]+3,BX[0]+186,BX[2]+18);
     var tip=[];
     LR.trade.forEach(function(ln){
       var pts=[],last=null;
@@ -2052,6 +2100,7 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
         if(p[2]<=t){ pts.push(A.X(p[0]).toFixed(1)+","+A.Y(p[1]).toFixed(1)); last=p; }
       });
       if(!last){ last=ln.pts[0]; pts.push(A.X(last[0]).toFixed(1)+","+A.Y(last[1]).toFixed(1)); }
+      feed(pts.map(function(q){ var v=q.split(","); return [+v[0],+v[1]]; }));
       var o=el("polyline",{fill:"none",stroke:COL[ln.m],"stroke-width":1.8,points:pts.join(" "),
         "stroke-linejoin":"round","stroke-linecap":"round","stroke-opacity":.55});
       if(DASH[ln.lr]) o.setAttribute("stroke-dasharray",DASH[ln.lr]);
