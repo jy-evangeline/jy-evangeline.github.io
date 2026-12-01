@@ -650,7 +650,7 @@ mjx-container[display="true"]{margin:18px 0!important}
     <h2>Efficiency benefits of replay</h2>
     <p>As observed <a href="#results">above</a>, training oscillates between learning and forgetting. Intuitively, larger updates may amplify these oscillations, making previously learned solutions too unlikely to sample within the finite sampling budget. Smaller learning rates may stabilize training but also slow learning. We therefore investigate whether replay can support larger learning rates than standard RL, with KL regularization as an additional baseline.</p>
     <p>We sweep the learning rate from \(6\times10^{-7}\) to \(6\times10^{-6}\). Standard RL collapses at learning rates of \(3\times10^{-6}\) and above. KL regularization does not consistently prevent collapse, whereas replay remains stable and continues improving. By using a larger learning rate, training with replay can reach the performance frontier earlier and ultimately outperform standard RL.</p>
-    <p>The learning and forgetting dynamics help explain why replay is more effective than simply restricting policy changes. Across the sweep, within each method, runs at larger learning rates accumulate greater unrecovered loss: the larger the update, the more forgetting. KL regularization substantially constrains both attained gain and unrecovered loss, but does not necessarily yield less forgetting: KL at \(3\times10^{-6}\) attains lower gain and higher unrecovered loss than replay at \(6\times10^{-6}\). Replay keeps unrecovered loss low while continuing to learn, allowing larger updates to translate into sustained performance improvements. <span class="fig-src">(Paper, Section 4.4)</span></p>
+    <p>The learning and forgetting dynamics help explain why replay is more effective than simply restricting policy changes. Across the sweep, within each method, runs at larger learning rates accumulate greater unrecovered loss: the larger the update, the more forgetting. KL regularization substantially constrains both attained gain and unrecovered loss, but does not necessarily yield less forgetting: KL at \(3\times10^{-6}\) attains lower gain and higher unrecovered loss than replay at \(6\times10^{-6}\). Replay keeps unrecovered loss low while continuing to learn, allowing larger updates to translate into sustained performance improvements.</p>
   </section>
 </div>
 
@@ -758,17 +758,21 @@ function mountPlayer(root,dur,setU){
   function stop(){ playing=false; if(raf) cancelAnimationFrame(raf); raf=null; setPlay(btn,false); }
   function frame(ts){
     if(!playing) return;
-    cur=u0+(ts-t0)/dur;
+    /* the rAF timestamp can predate the performance.now() taken in play(),
+       so clamp: a negative u walks off the front of the data */
+    cur=Math.max(0,u0+(ts-t0)/dur);
     if(cur>=1){ cur=1; setU(1); stop(); return; }
     setU(cur); raf=requestAnimationFrame(frame);
   }
-  function play(){
-    if(reduce){ cur=1; setU(1); setPlay(btn,false); return; }
+  /* force is set when the viewer pressed the button: that is an explicit
+     request to see the animation, so reduced motion does not suppress it */
+  function play(force){
+    if(reduce&&!force){ cur=1; setU(1); setPlay(btn,false); return; }
     if(cur>=1) cur=0;
     u0=cur; t0=performance.now(); playing=true; setPlay(btn,true);
     raf=requestAnimationFrame(frame);
   }
-  if(btn) btn.addEventListener("click",function(){ playing?stop():play(); });
+  if(btn) btn.addEventListener("click",function(){ playing?stop():play(true); });
   setPlay(btn,false);
   if(reduce || !window.IntersectionObserver){ cur=1; setU(1); return; }
   cur=0; setU(0);
@@ -1049,13 +1053,13 @@ function mountFigure(rootId,panels,key,row){
   function stop(){playing=false;setPlay(btn,false);if(raf)cancelAnimationFrame(raf);raf=null;}
   function frame(now){
     if(!playing)return;
-    var u=Math.min(1,(now-t0)/DUR);
+    var u=Math.max(0,Math.min(1,(now-t0)/DUR));
     slider.value=Math.round(u*1000); draw(u);
     if(u>=1){stop();return;}
     raf=requestAnimationFrame(frame);
   }
-  function play(){
-    if(reduce){slider.value=1000;draw(1);return;}
+  function play(force){
+    if(reduce&&!force){slider.value=1000;draw(1);return;}
     if(+slider.value>=1000){slider.value=0;}
     playing=true; setPlay(btn,true);
     t0=performance.now()-(slider.value/1000)*DUR;
@@ -1064,7 +1068,7 @@ function mountFigure(rootId,panels,key,row){
   setPlay(btn,false);
   build(panels); draw(1); slider.value=1000;
   slider.addEventListener("input",function(){stop();draw(slider.value/1000);});
-  if(btn) btn.addEventListener("click",function(){ playing?stop():play(); });
+  if(btn) btn.addEventListener("click",function(){ playing?stop():play(true); });
   if(!reduce && window.IntersectionObserver){
     var seen=false;
     var io=new IntersectionObserver(function(es){
@@ -1135,7 +1139,7 @@ if(DATA.cryptarithm) mountFigure("p-crypt",DATA.cryptarithm,"crypt");
   /* --- endogenous: one fixed pool, a drifting effective subset ---------- */
   var sB=frame("Endogenous curriculum",
     "A fixed training dataset, with prompts drawn i.i.d. at each step.",
-    "One fixed distribution over prompts; the band that still yields a training signal slides from the mastered end to the unsolved end.");
+    "One fixed distribution over prompts; the band that still yields a training signal slides from the prompts the base model has mastered to the ones it never solves.");
   var yT=18, yB=56, M=72, DX=(R-L)/M, dpts=[], di, dv, tt;
   for(di=0;di<=M;di++){
     tt=di/M; dv=Math.exp(-Math.pow(tt-0.5,2)/(2*0.23*0.23));
@@ -1154,7 +1158,7 @@ if(DATA.cryptarithm) mountFigure("p-crypt",DATA.cryptarithm,"crypt");
       return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1); }).join(""),
     fill:"none",stroke:"#123b5d","stroke-width":1.6,"stroke-linejoin":"round"}));
   sB.appendChild(el("line",{x1:L,y1:yB,x2:R,y2:yB,stroke:"#c9ced3","stroke-width":1}));
-  sB.appendChild(txt(el("text",{x:L,y:yB+11,fill:"#a9aeb4","font-size":9}),"mastered"));
+  sB.appendChild(txt(el("text",{x:L,y:yB+11,fill:"#a9aeb4","font-size":9}),"mastered by base model"));
   sB.appendChild(txt(el("text",{x:R,y:yB+11,"text-anchor":"end",fill:"#a9aeb4","font-size":9}),
     "never solved"));
   var capB=sB.appendChild(txt(el("text",{x:L,y:13,"text-anchor":"middle",fill:"#123b5d",
@@ -1163,7 +1167,7 @@ if(DATA.cryptarithm) mountFigure("p-crypt",DATA.cryptarithm,"crypt");
     "prompts receiving a training signal are policy-dependent"));
 
   function setU(u){
-    var k=Math.min(2,Math.floor(u*3));
+    var k=Math.max(0,Math.min(2,Math.floor(u*3)));
     markA.setAttribute("x",(blocks[k]-3).toFixed(1));
     var winW=(R-L)*0.26, wx=L+u*(R-L-winW);
     bandB.setAttribute("d",area(wx,wx+winW));
@@ -2152,13 +2156,13 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
   function stop(){ playing=false; setPlay(btn,false); if(raf)cancelAnimationFrame(raf); raf=null; }
   function frame(now){
     if(!playing) return;
-    var u=Math.min(1,(now-t0)/DUR);
+    var u=Math.max(0,Math.min(1,(now-t0)/DUR));
     slider.value=Math.round(u*1000); draw(u);
     if(u>=1){ stop(); return; }
     raf=requestAnimationFrame(frame);
   }
-  function play(){
-    if(reduce){ slider.value=1000; draw(1); return; }
+  function play(force){
+    if(reduce&&!force){ slider.value=1000; draw(1); return; }
     if(+slider.value>=1000) slider.value=0;
     playing=true; setPlay(btn,true);
     t0=performance.now()-(slider.value/1000)*DUR;
@@ -2176,7 +2180,7 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
     });
   });
   slider.addEventListener("input",function(){ stop(); draw(slider.value/1000); });
-  if(btn) btn.addEventListener("click",function(){ playing?stop():play(); });
+  if(btn) btn.addEventListener("click",function(){ playing?stop():play(true); });
   draw(1); slider.value=1000;
   if(!reduce && window.IntersectionObserver){
     var seen=false;
