@@ -77,7 +77,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .authors{font-size:1.1rem;line-height:1.9;margin:0 auto 4px}
 .author-entry{display:inline-block;white-space:nowrap;margin:0 .2em}
 .authors sup,.affils sup,.note sup{font-size:.66em;color:var(--ink-2);margin-left:1px}
-.affils{color:var(--muted);font-size:.97rem;margin:0 auto 6px;display:flex;flex-wrap:wrap;justify-content:center;gap:2px 22px}
+.affils{color:var(--muted);font-size:.97rem;margin:0 auto 24px;display:flex;flex-wrap:wrap;justify-content:center;gap:2px 22px}
 .note{color:var(--muted);font-size:.88rem;margin:0 0 22px}
 .btn-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:0 0 8px}
 .btn{display:inline-flex;align-items:center;gap:8px;background:#222;color:#fff;border-radius:999px;
@@ -90,7 +90,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 /* ---------- body ---------- */
 .lead{font-size:1.1rem;line-height:1.7;color:var(--ink-2);margin:20px 0 14px}
 .lead .hl{background:var(--hl);padding:0 .15em}
-.section{padding-block:38px 8px;border-top:1px solid var(--line);scroll-margin-top:58px}
+/* one gap below every section, whatever its last element is, and one
+   gap above, so the rhythm no longer depends on the markup underneath */
+.section{padding-block:46px 20px;scroll-margin-top:58px}
+.section > *:last-child{margin-bottom:0}
+.section[data-sub]{padding-top:34px}
 .section h2{font-size:1.72rem;margin:0 0 16px;letter-spacing:-.005em;line-height:1.25;font-weight:700;text-wrap:balance}
 .section h3{font-size:1.2rem;margin:32px 0 10px;font-weight:600}
 .section[data-sub] h2{font-size:1.34rem}
@@ -106,6 +110,13 @@ code,.tt{font-family:var(--mono);font-size:.88em;background:var(--card);padding:
   padding:14px 18px;margin:22px 0}
 .callout .k{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:700;display:block;margin-bottom:4px}
 .callout p{margin:0;font-size:.99rem}
+/* the opening summary: no frame, just a soft wash lighter and brighter than
+   the blue takeaway blocks, with the label running into the first line */
+#overview{padding-top:14px}
+.callout.lead-box{background:#f4f9ff;border:0;
+  border-radius:var(--radius);margin:0 0 24px;padding:18px 22px}
+.callout.lead-box p{font-size:1.06rem;line-height:1.68;color:var(--ink-2)}
+.callout.lead-box .k{display:inline;margin:0 10px 0 0;color:#2d6ba8;letter-spacing:.14em}
 
 /* ---------- figures ---------- */
 figure{margin:24px 0 30px}
@@ -115,8 +126,9 @@ figcaption b{color:var(--ink-2)}
 .fig-src{color:var(--faint)}
 
 /* ---------- panels ---------- */
-.panel{border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin:16px 0 12px;background:var(--bg)}
-.wide + .wrap > .section{padding-top:20px}
+.panel{border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin:18px 0;background:var(--bg)}
+/* :first-child, or every section in the wrap after a figure got the tight top */
+.wide + .wrap > .section:first-child{padding-top:20px}
 .panel-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}
 .panel-title{font-weight:600;font-size:1rem;margin:0}
 .panel-sub{font-size:.82rem;color:var(--muted);margin:2px 0 0}
@@ -176,6 +188,15 @@ ol.qs > li::before{content:"Q" counter(q);position:absolute;left:0;top:.18em;fon
   border-radius:5px;padding:3px 7px;font-family:var(--mono)}
 ol.qs ul{list-style:disc;margin:8px 0 0;padding-left:19px;font-size:.93rem;color:var(--muted)}
 ol.qs ul li{margin:0 0 5px;line-height:1.55}
+/* the answer to each question, one bullet per move */
+ol.qs ul.ans{list-style:none;margin:10px 0 0;padding:0;font-size:1.02rem;
+  font-weight:400;color:var(--ink-2);line-height:1.6}
+ol.qs ul.ans li{position:relative;padding-left:0;margin:0 0 8px;line-height:1.6}
+ol.qs ul.ans li:last-child{margin-bottom:0}
+/* text flush with the question text, dot hanging in the gutter, so the
+   bullets get the full measure and do not pick up an extra wrapped line */
+ol.qs ul.ans li::before{content:"";position:absolute;left:-14px;top:.6em;width:6px;height:6px;
+  border-radius:50%;background:var(--accent);opacity:.5}
 .tldr{margin:10px 0 0;font-size:1.02rem;color:var(--ink-2);line-height:1.6}
 .tldr .k{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);
   font-weight:700;margin-right:8px}
@@ -262,10 +283,9 @@ mjx-container[display="true"]{margin:18px 0!important}
     <span><sup>1</sup>New York University</span>
     <span><sup>2</sup>Microsoft Research NYC</span>
   </div>
-  <p class="note">Work partially completed during an internship at Microsoft Research NYC.</p>
   <div class="btn-row">
     <a class="btn" href="https://www.alphaxiv.org/abs/2611.35529" target="_blank" rel="noopener">Paper</a>
-    <!-- TODO: swap for a real link once the repo is public. -->
+    <!-- TODO: swap for https://github.com/jy-evangeline/replay-rl once the repo is public. -->
     <span class="btn btn-soon">Code <span class="soon-tag">soon</span></span>
     <a class="btn" href="#bibtex">BibTeX</a>
   </div>
@@ -275,7 +295,9 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" id="overview" style="border-top:0">
-    <p class="lead">In on-policy RL, the evolving policy shapes which prompts provide a learning signal and which responses are reinforced. This creates an endogenous curriculum. Does this curriculum help or hinder learning? We find that it can cause models to forget previously acquired capabilities, destabilizing training and causing performance to plateau. We also show that a simple mitigation, replaying successful trajectories, reduces forgetting and helps sustain further learning.</p>
+    <div class="callout lead-box">
+      <p><span class="k">TL;DR</span>In on-policy RL, the evolving policy shapes which prompts provide a learning signal and which responses are reinforced. This creates an endogenous curriculum. Does this curriculum help or hinder learning? We find that it can cause models to forget previously acquired capabilities, destabilizing training and causing performance to plateau. We also show that a simple mitigation, replaying successful trajectories, reduces forgetting and helps sustain further learning.</p>
+    </div>
     <p>Degradation of previously acquired capabilities is reminiscent of <em>catastrophic forgetting</em>, studied extensively within the context of continual learning (<a href="https://arxiv.org/abs/1802.07569">Parisi et al., 2019</a>). This literature considers a model trained on tasks in sequence, such that optimization on the current dataset deteriorates the model's capability on preceding tasks (<a href="https://doi.org/10.1016/S0079-7421(08)60536-8">McCloskey &amp; Cohen, 1989</a>). As such, catastrophic forgetting is an <em>exogenous</em> phenomenon, a consequence of fitting parameters on a user-specified task sequence.</p>
     <p>This work considers a more subtle version of forgetting in language model post-training, occurring even when RL is carried out on a fixed training dataset, with prompts drawn i.i.d. at each optimization step. Even in this benign setting, the on-policy nature of RL induces non-stationarity. That is, both the distribution of prompts receiving a training signal and the distribution of responses being reinforced are policy-dependent. This induces an <strong>endogenous curriculum</strong>, skewing the effective training distribution in a way that can degrade model capabilities.</p>
   </section>
@@ -321,10 +343,16 @@ mjx-container[display="true"]{margin:18px 0!important}
     <p>In this work we study two questions:</p>
     <ol class="qs">
       <li>How does the endogenous curriculum affect RL post-training?
-        <p class="tldr"><span class="k">TL;DR</span> We propose a framework that decomposes learning and forgetting dynamics during RL training. We conduct an offline SFT experiment on rollouts collected during RL: training on the same successful trajectories in the RL-induced temporal order rather than shuffled order increases forgetting and prompt-level oscillations, even without RL-specific optimization.</p>
+        <ul class="ans">
+          <li>We propose a framework that decomposes learning and forgetting dynamics during RL training.</li>
+          <li>We conduct an offline SFT experiment on RL rollouts: training on the same successful trajectories in the RL-induced order rather than shuffled increases forgetting and prompt-level oscillations, even without RL-specific optimization.</li>
+        </ul>
       </li>
       <li>How to mitigate endogenous forgetting?
-        <p class="tldr"><span class="k">TL;DR</span> Successful-trajectory replay in RL can reduce forgetting and oscillations, sustain learning where standard RL stagnates, resulting in better performance in terms of pass@\(k\) metrics. We further examine how forgetting interacts with training hyperparameters, the learning rate in particular: larger updates amplify the oscillations and collapse standard RL, whereas replay suppresses them and enables faster learning at larger learning rates.</p>
+        <ul class="ans">
+          <li>Successful-trajectory replay in RL can reduce forgetting and oscillations, sustain learning where standard RL stagnates, resulting in better performance in terms of pass@\(k\) metrics.</li>
+          <li>We further examine how forgetting interacts with the learning rate: larger updates amplify the oscillations and collapse standard RL, whereas replay suppresses them and enables stable learning at larger learning rates.</li>
+        </ul>
       </li>
     </ol>
   </section>
@@ -445,7 +473,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <p>We next examine forgetting directly at the level of training rollouts, by tracking how the model's loss changes on solutions encountered in the SFT stream. At each checkpoint we compare the loss on the <em>old</em> rollouts, every batch the model has already been trained on, with the loss on the <em>new</em> rollouts, the batch it is training on now. The two arrangements achieve similar loss on the current batch, indicating comparable fit to the new data. On the old data, Shuffled SFT keeps achieving lower loss but Ordered SFT's loss flattens and creeps up: it loses fit to the solutions it has already trained on.</p>
+    <p>We next examine forgetting directly at the level of training rollouts, by tracking how the model's loss changes on solutions encountered in the SFT stream. We use the standard SFT loss, the cross-entropy \(\mathcal{L}_{\mathrm{SFT}}(\theta;\mathcal{B})=-\frac{1}{|\mathcal{B}|}\sum_{(q,o)\in\mathcal{B}}\log\pi_\theta(o\mid q)\) for a minibatch \(\mathcal{B}\). At each checkpoint we compare it on the <em>old</em> rollouts, every batch the model has already been trained on, with the <em>new</em> rollouts, the batch it is training on now. The two arrangements achieve similar loss on the current batch, indicating comparable fit to the new data. On the old data, Shuffled SFT keeps achieving lower loss but Ordered SFT's loss flattens and creeps up: it loses fit to the solutions it has already trained on.</p>
   </section>
 </div>
 
@@ -453,7 +481,7 @@ mjx-container[display="true"]{margin:18px 0!important}
   <div class="panel" id="p-oldnew">
     <div class="panel-head">
       <div>
-        <p class="panel-title">Loss on old and new rollouts</p>
+        <p class="panel-title">SFT loss on old and new rollouts</p>
         <p class="panel-sub"><span class="fig-src">(Paper, Figure 3)</span></p>
       </div>
       <div class="legend">
@@ -1723,7 +1751,7 @@ var DECOMP_SET=null;
     sub.textContent="\u00a0 "+(NOTE[pan.model]||""); h.appendChild(sub); cell.appendChild(h);
     var W=320,H=172,L=46,R=312,T=10,B=136;
     var svg=el("svg",{viewBox:"0 0 "+W+" "+H,"class":"chart",role:"img",
-      "aria-label":"Loss on "+pan.model.toLowerCase()+" over SFT steps for ordered and shuffled SFT"});
+      "aria-label":"SFT loss on "+pan.model.toLowerCase()+" over SFT steps for ordered and shuffled SFT"});
     var all=[].concat(pan.series.ordered||[],pan.series.shuffled||[]);
     var xs=all.map(function(p){return p[0];}), ys=all.map(function(p){return p[1];});
     var x0=0,x1=Math.max.apply(null,xs)*1.04;
@@ -1747,7 +1775,7 @@ var DECOMP_SET=null;
     svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
     svg.appendChild(txt(el("text",{x:(L+R)/2,y:H-4,"text-anchor":"middle",fill:"#5f6368",
       "font-size":12.5}),"SFT step  t"));
-    var yl=txt(el("text",{x:L-36,y:(T+B)/2,"text-anchor":"middle",fill:"#5f6368","font-size":12.5}),"loss");
+    var yl=txt(el("text",{x:L-36,y:(T+B)/2,"text-anchor":"middle",fill:"#5f6368","font-size":12.5}),"SFT loss");
     yl.setAttribute("transform","rotate(-90 "+(L-36)+" "+((T+B)/2)+")");
     svg.appendChild(yl);
     /* the gap between the two arrangements, shaded, so the figure itself
