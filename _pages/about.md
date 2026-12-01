@@ -70,17 +70,6 @@ I am also fortunate to work with many great scholars and mentors, and I’m deep
 </div>
 
 <div class='paper-box'>
-<div class='paper-box-image'><div><img src='images/papers/weak-supervision.png' alt="When Can LLMs Learn to Reason with Weak Supervision?" width="100%"></div></div>
-<div class='paper-box-text' markdown="1">
-
-**When Can LLMs Learn to Reason with Weak Supervision?**  
-[Salman Rahman](https://salmanrahman.net/)<sup>†</sup>, **Jingyan Shen**<sup>†</sup>, Anna Mordvina, [Hamid Palangi](https://www.hamidpalangi.com/), [Saadia Gabriel](https://saadiagabriel.com/), [Pavel Izmailov](https://izmailovpavel.github.io/)  
-<span style="color:blue;">Preprint</span> 2026<span class="pc-links"><a href="https://arxiv.org/abs/2604.18574">Paper</a><a href="https://salmanrahman.net/rlvr-weak-supervision">Project Page</a></span>
-
-</div>
-</div>
-
-<div class='paper-box'>
 <div class='paper-box-image'><div><img src='images/papers/micro.png' alt="MiCRo" width="100%"></div></div>
 <div class='paper-box-text' markdown="1">
 
