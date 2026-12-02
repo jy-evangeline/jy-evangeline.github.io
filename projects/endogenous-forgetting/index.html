@@ -118,6 +118,17 @@ code,.tt{font-family:var(--mono);font-size:.88em;background:var(--card);padding:
 .callout.lead-box p{font-size:1.06rem;line-height:1.68;color:var(--ink-2)}
 .callout.lead-box .k{display:inline;margin:0 10px 0 0;color:#2d6ba8;letter-spacing:.14em}
 
+/* formal statements, folded away by default so the prose carries the thread */
+details.math{margin:4px 0 18px;border:1px solid var(--line);border-radius:var(--radius);padding:0 18px}
+details.math summary{cursor:pointer;padding:10px 0;color:var(--accent);font-weight:500;font-size:.95rem}
+details.math[open] summary{border-bottom:1px solid var(--line-2);margin-bottom:10px}
+details.math > p{font-size:.98rem}
+details.math ul{margin:6px 0 14px;padding-left:1.2rem;font-size:.95rem;color:var(--ink-2)}
+details.math li{margin-bottom:.35em}
+details.more{margin:10px 0}
+details.more[open] > summary{font-weight:600}
+details.more .panel{margin:6px 0 14px;border:0;padding:0}
+
 /* ---------- figures ---------- */
 figure{margin:24px 0 30px}
 figure img{width:100%;height:auto;display:block}
@@ -183,6 +194,7 @@ ol.qs{list-style:none;margin:20px 0 18px;padding:0;counter-reset:q}
 ol.qs > li{counter-increment:q;position:relative;padding-left:40px;margin-bottom:18px;
   font-size:1.06rem;line-height:1.5;color:var(--ink);font-weight:650}
 ol.qs > li .tldr{font-weight:400}
+ol.qs > li:last-child{margin-bottom:0}
 ol.qs > li::before{content:"Q" counter(q);position:absolute;left:0;top:.18em;font-size:.68rem;
   font-weight:700;letter-spacing:.06em;color:var(--accent);background:var(--accent-soft);
   border-radius:5px;padding:3px 7px;font-family:var(--mono)}
@@ -212,13 +224,12 @@ ol.qs ul.ans li::before{content:"";position:absolute;left:-14px;top:.6em;width:6
 svg.chart{display:block;width:100%;height:auto}
 /* the single-setting result figures are shown smaller */
 #p-passk{max-width:860px;margin-left:auto;margin-right:auto}
-#p-rl .grid3.split .cell h4{min-height:0;margin-bottom:6px}
-#p-rl .cell{padding-left:18px}
-#p-rl [data-rl="grid"] > .cell + .cell,
-#p-rl .grid3.split > #p-tv{border-left:1px solid var(--line)}
-@media (max-width:860px){#p-rl .cell{padding-left:0}
-  #p-rl [data-rl="grid"] > .cell + .cell,
-  #p-rl .grid3.split > #p-tv{border-left:0}}
+#p-rl .cell h4{min-height:0;margin-bottom:6px}
+/* the RL results panel is two columns, split the same way as the three-column ones */
+.grid2.split{gap:18px}
+.grid2.split > .cell + .cell{border-left:1px solid var(--line);padding-left:18px}
+.grid2.split .cell-tag{letter-spacing:.04em;font-size:.645rem;margin-right:6px;white-space:nowrap}
+@media (max-width:860px){.grid2.split > .cell + .cell{border-left:0;padding-left:0}}
 /* legends ride along in the header row instead of claiming a line of their own */
 .panel-head .legend{margin:0;font-size:.8rem}
 .ctrls .legend{gap:14px}
@@ -259,13 +270,11 @@ mjx-container[display="true"]{margin:18px 0!important}
   <div class="inner">
     <div class="nav-links">
       <a href="#overview">Overview</a>
-      <a href="#curriculum">Curriculum</a>
-      <a href="#metrics">Metrics</a>
       <a href="#sft">SFT experiment</a>
       <a href="#replay">Replay</a>
       <a href="#results">Reduces forgetting</a>
       <a href="#sustained">Sustains learning</a>
-      <a href="#efficiency">Efficiency</a>
+      <a href="#efficiency">Hyperparameters</a>
       <a href="#bibtex">Citation</a>
     </div>
   </div>
@@ -298,8 +307,8 @@ mjx-container[display="true"]{margin:18px 0!important}
     <div class="callout lead-box">
       <p><span class="k">TL;DR</span>In on-policy RL, the evolving policy shapes which prompts provide a learning signal and which responses are reinforced. This creates an endogenous curriculum. Does this curriculum help or hinder learning? We find that it can cause models to forget previously acquired capabilities, destabilizing training and causing performance to plateau. We also show that a simple mitigation, replaying successful trajectories, reduces forgetting and helps sustain further learning.</p>
     </div>
-    <p>Degradation of previously acquired capabilities is reminiscent of <em>catastrophic forgetting</em>, studied extensively within the context of continual learning (<a href="https://arxiv.org/abs/1802.07569">Parisi et al., 2019</a>). This literature considers a model trained on tasks in sequence, such that optimization on the current dataset deteriorates the model's capability on preceding tasks (<a href="https://doi.org/10.1016/S0079-7421(08)60536-8">McCloskey &amp; Cohen, 1989</a>). As such, catastrophic forgetting is an <em>exogenous</em> phenomenon, a consequence of fitting parameters on a user-specified task sequence.</p>
-    <p>This work considers a more subtle version of forgetting in language model post-training, occurring even when RL is carried out on a fixed training dataset, with prompts drawn i.i.d. at each optimization step. Even in this benign setting, the on-policy nature of RL induces non-stationarity. That is, both the distribution of prompts receiving a training signal and the distribution of responses being reinforced are policy-dependent. This induces an <strong>endogenous curriculum</strong>, skewing the effective training distribution in a way that can degrade model capabilities.</p>
+    <p>In language model post-training, RL is typically carried out on a fixed training dataset, with prompts drawn i.i.d. at each optimization step. Even in this benign setting, the on-policy nature of RL induces non-stationarity. That is, both the distribution of prompts receiving a training signal and the distribution of responses being reinforced are policy-dependent. This induces an <strong>endogenous curriculum</strong>, skewing the effective training distribution.</p>
+    <p>How does this curriculum affect RL training? In the continual learning literature, a model trained on tasks in sequence suffers <em>catastrophic forgetting</em>: optimization on the current dataset deteriorates the model's capability on preceding tasks (<a href="https://doi.org/10.1016/S0079-7421(08)60536-8">McCloskey &amp; Cohen, 1989</a>; <a href="https://arxiv.org/abs/1802.07569">Parisi et al., 2019</a>). That forgetting is <em>exogenous</em>, a consequence of fitting parameters on a user-specified task sequence. Does the endogenous curriculum have the same harmful effect?</p>
   </section>
 </div>
 
@@ -313,8 +322,40 @@ mjx-container[display="true"]{margin:18px 0!important}
 </div>
 
 <div class="wrap">
+  <section class="section" id="metrics">
+    <p>To answer this question, we want to track the learning and forgetting dynamics for each sample. Aggregate final performance metrics conceal the learning dynamics. We decompose the net pass@1 gain into an <em>attained gain</em>, the increase from initial to best performance up to \(t\), and an <em>unrecovered loss</em>, the gap between the best attained so far and current performance. Also, we define a metric to track how stable the training is: summing a prompt's absolute checkpoint-to-checkpoint changes gives its total variation \(V(q)\), and a prompt whose performance changes monotonically has \(V(q)\le 1\), so values above one necessarily involve oscillations between learning and forgetting.</p>
+    <details class="math">
+      <summary>Show the definitions</summary>
+      <p><strong>Decomposing learning and forgetting.</strong> Let \(m(q,t)\) be the pass@1 on prompt \(q\) at checkpoint \(t\), and \(m^\star(q,t)=\max_{\tau\le t} m(q,\tau)\) the best attained so far:</p>
+      \[\mathcal G^{\mathrm{att}}(t)=\mathbb E_{q\sim\mathcal D_{\mathrm{eval}}}\!\left[m^\star(q,t)-m(q,0)\right],\qquad
+        \mathcal F^{\mathrm{unrec}}(t)=\mathbb E_{q\sim\mathcal D_{\mathrm{eval}}}\!\left[m^\star(q,t)-m(q,t)\right]\]
+      <p>The <em>attained gain</em> measures the increase from initial to best performance up to \(t\); the <em>unrecovered loss</em> measures the gap between the best attained so far and current performance. Together they decompose the net pass@1 gain exactly:</p>
+      \[\underbrace{\bar m(t)-\bar m(0)}_{\text{net pass@1 gain}}=\mathcal G^{\mathrm{att}}(t)-\mathcal F^{\mathrm{unrec}}(t)\]
+      <p><strong>Measuring stability.</strong> Summing a prompt's absolute checkpoint-to-checkpoint changes gives total variation,</p>
+      \[V(q)=\sum\nolimits_{t=1}^{T}\left|m(q,t)-m(q,t-1)\right|.\]
+      <p>For a prompt whose performance changes monotonically, \(V(q)=\left|m(q,T)-m(q,0)\right|\le 1\), so values above one necessarily involve oscillations between learning and forgetting.</p>
+    </details>
+  </section>
+</div>
+
+<div class="wide">
+  <div class="panel" id="p-decomp">
+    <div class="grid3 split" data-stab>
+      <div class="cell trace">
+        <h4><span class="cell-tag">Decomposition of learning and forgetting</span><span class="cell-note" style="font-weight:400;font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:14px"><span style="display:inline-flex;align-items:center;gap:6px"><i class="key" style="background:var(--faint)"></i>running peak</span><span>net <span data-d="net">0.00</span></span></span></h4>
+        <svg class="chart" data-decomp viewBox="0 0 360 202" role="img" aria-label="A prompt's success probability over checkpoints with its running peak, shading attained gain and unrecovered loss"></svg>
+      </div>
+    </div>
+    <div class="legend" style="margin-top:8px">
+      <span>one test prompt</span>
+      <button class="ctl icon" data-act="replay" aria-label="Play animation" style="margin-left:auto"></button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
   <section class="section" style="border-top:0">
-    <p>This can have two negative consequences:</p>
+    <p>We find that the endogenous curriculum can result in two negative consequences:</p>
     <ul class="clean nomark">
       <li><strong>(1) Oscillation between learning and forgetting.</strong> The policy may drift slowly from previously mastered prompts, which oscillate between being learned and unlearned, damaging post-training sample efficiency.</li>
       <li><strong>(2) Unrecovered loss.</strong> More severely, the policy might rapidly move so far away that it is unable to produce rewarding sequences even occasionally. Because recovery would require sampling a correct rollout, which the updated policy cannot, the model does not regain the capability.</li>
@@ -338,78 +379,21 @@ mjx-container[display="true"]{margin:18px 0!important}
   </div>
 </div>
 
+
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <p>In this work we study two questions:</p>
+    <p>The rest of this post takes up two questions in more detail:</p>
     <ol class="qs">
-      <li>How does the endogenous curriculum affect RL post-training?
-        <ul class="ans">
-          <li>We propose a framework that decomposes learning and forgetting dynamics during RL training.</li>
-          <li>We conduct an offline SFT experiment on RL rollouts: training on the same successful trajectories in the RL-induced order rather than shuffled increases forgetting and prompt-level oscillations, even without RL-specific optimization.</li>
-        </ul>
-      </li>
-      <li>How to mitigate endogenous forgetting?
-        <ul class="ans">
-          <li>Successful-trajectory replay in RL can reduce forgetting and oscillations, sustain learning where standard RL stagnates, resulting in better performance in terms of pass@\(k\) metrics.</li>
-          <li>We further examine how forgetting interacts with the learning rate: larger updates amplify the oscillations and collapse standard RL, whereas replay suppresses them and enables stable learning at larger learning rates.</li>
-        </ul>
-      </li>
+      <li>How does the endogenous curriculum affect RL post-training?</li>
+      <li>How can we mitigate endogenous forgetting in on-policy training?</li>
     </ol>
   </section>
 </div>
 
 <div class="wrap">
-  <section class="section" id="curriculum">
-    <h2>Endogenous non-stationarity in RL post-training</h2>
-    <p>In GRPO (<a href="https://arxiv.org/abs/2402.03300">Shao et al., 2024</a>), a group of \(G\) rollouts for one prompt is scored by the group-relative advantage</p>
-    \[\hat A_i = R(q,o_i) - \tfrac{1}{G}\sum\nolimits_{j=1}^{G} R(q,o_j),\]
-    <p>so under binary rewards an <em>all-correct</em> group and an <em>all-incorrect</em> group both give \(\operatorname{Var}(R(q,o_i))=0\) and provide no policy-gradient signal. Writing the distribution over \(q,\mathbf{o}\) that contributes non-zero gradient:</p>
-    \[\mu_t(q,\mathbf{o})\;\propto\;\mathcal{D}_{\mathrm{tr}}(q)\prod_{i=1}^{G}\pi_t(o_i\mid q)\,\mathbf{1}\!\left[\operatorname{Var}\!\left(R(q,o_i)\right)>0\right]\]
-    <p>Because \(\mu_t\) depends on the changing \(\pi_\theta\), there are two forms of non-stationarity:</p>
-    <ul class="clean">
-      <li><strong>First</strong>, the effective prompt distribution changes as the policy's probability of generating a non-zero advantage group evolves.</li>
-      <li><strong>Second</strong>, the conditional response distribution \(\pi_t(o\mid q)\) changes over the course of training, even for a fixed prompt.</li>
-    </ul>
-    <p>The endogenous shift arises whenever training responses are sampled from an evolving policy. <span class="fig-src">(Paper, Appendix B.1)</span></p>
-  </section>
-</div>
-
-
-<div class="wrap">
-  <section class="section" id="metrics">
-    <h2>Measuring learning and forgetting</h2>
-    <p>Aggregate final performance metrics conceal the learning dynamics for prompts. To disentangle these dynamics we introduce two metrics.</p>
-    <p><strong>Decomposing learning and forgetting.</strong> Let \(m(q,t)\) be the pass@1 on prompt \(q\) at checkpoint \(t\), and \(m^\star(q,t)=\max_{\tau\le t} m(q,\tau)\) the best attained so far:</p>
-    \[\mathcal G^{\mathrm{att}}(t)=\mathbb E_{q\sim\mathcal D_{\mathrm{eval}}}\!\left[m^\star(q,t)-m(q,0)\right],\qquad
-      \mathcal F^{\mathrm{unrec}}(t)=\mathbb E_{q\sim\mathcal D_{\mathrm{eval}}}\!\left[m^\star(q,t)-m(q,t)\right]\]
-    <p>The <em>attained gain</em> measures the increase from initial to best performance up to \(t\); the <em>unrecovered loss</em> measures the gap between the best attained so far and current performance. Together they decompose the net pass@1 gain exactly:</p>
-    \[\underbrace{\bar m(t)-\bar m(0)}_{\text{net pass@1 gain}}=\mathcal G^{\mathrm{att}}(t)-\mathcal F^{\mathrm{unrec}}(t)\]
-    <p>This reveals how aggregate improvement can coexist with forgetting.</p>
-    <p><strong>Measuring stability.</strong> Summing a prompt's absolute checkpoint-to-checkpoint changes gives total variation,</p>
-    \[V(q)=\sum\nolimits_{t=1}^{T}\left|m(q,t)-m(q,t-1)\right|.\]
-    <p>For a prompt whose performance changes monotonically, \(V(q)=\left|m(q,T)-m(q,0)\right|\le 1\), so values above one necessarily involve oscillations between learning and forgetting.</p>
-  </section>
-</div>
-
-<div class="wide">
-  <div class="panel" id="p-decomp">
-    <div class="grid3 split" data-stab>
-      <div class="cell trace">
-        <h4><span class="cell-tag">Decomposition of learning and forgetting</span><span class="cell-note" style="font-weight:400;font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:14px"><span style="display:inline-flex;align-items:center;gap:6px"><i class="key" style="background:var(--faint)"></i>running peak</span><span>net <span data-d="net">0.00</span></span></span></h4>
-        <svg class="chart" data-decomp viewBox="0 0 360 202" role="img" aria-label="A prompt's success probability over checkpoints with its running peak, shading attained gain and unrecovered loss"></svg>
-      </div>
-    </div>
-    <div class="legend" style="margin-top:8px">
-      <span>one test prompt</span>
-      <button class="ctl icon" data-act="replay" aria-label="Play animation" style="margin-left:auto"></button>
-    </div>
-  </div>
-</div>
-
-<div class="wrap">
   <section class="section" id="sft">
-    <h2>Effect of endogenous non-stationarity</h2>
-    <p>To isolate the effect of the induced non-stationary data distribution from other aspects of RL optimization, we conduct an offline SFT experiment. We first collect all trajectories with <em>positive advantage</em> generated throughout RL training. Starting from the same base policy, we train two SFT variants for one epoch, each making a single pass through these data:</p>
+    <h2>How does the endogenous curriculum affect RL training?</h2>
+    <p>Does this curriculum cause forgetting? To isolate the curriculum's effect from the rest of RL optimization, we run an offline SFT experiment. We first collect all trajectories with <em>positive advantage</em> generated throughout RL training. Starting from the same base policy, we train two SFT variants for one epoch, each making a single pass through these data:</p>
     <ul class="clean">
       <li><strong>Ordered SFT</strong>, which preserves the endogenous curriculum by presenting trajectories in the order they were generated during RL.</li>
       <li><strong>Shuffled SFT</strong>, which removes the curriculum by randomly permuting the same trajectories before training.</li>
@@ -448,7 +432,7 @@ mjx-container[display="true"]{margin:18px 0!important}
     <div class="grid3 split" id="p-tvsft">
       <div class="cell">
         <h4><span class="cell-tag">Attained gain and unrecovered loss</span></h4>
-        <svg class="chart" data-sftd viewBox="0 0 330 244" role="img" aria-label="Mean pass@1 and the best attained so far for Ordered and Shuffled SFT, with a bar at the current step whose height is the attained gain, split into the part still held and the part lost."></svg>
+        <svg class="chart" data-sftd viewBox="0 0 330 244" role="img" aria-label="Mean pass@1 for Ordered SFT and then Shuffled SFT, each traced in turn with a bar riding its leading edge whose full height is the attained gain, split into the part still held and the part lost."></svg>
         <p class="sub-chart-cap kv2">
             <span>final pass@1</span><span><b style="color:var(--ordered)">23.2</b> vs <b style="color:var(--shuffled)">26.0</b></span>
             <span>final pass@64</span><span><b style="color:var(--ordered)">51.9</b> vs <b style="color:var(--shuffled)">59.4</b></span>
@@ -471,18 +455,12 @@ mjx-container[display="true"]{margin:18px 0!important}
   </div>
 </div>
 
-<div class="wrap">
-  <section class="section" style="border-top:0">
-    <p>We next examine forgetting directly at the level of training rollouts, by tracking how the model's loss changes on solutions encountered in the SFT stream. We measure the standard SFT loss, the cross-entropy on a minibatch of rollouts. At each checkpoint we compare it on the <em>old</em> rollouts, every batch the model has already been trained on, with the <em>new</em> rollouts, the batch it is training on now. The two arrangements achieve similar loss on the current batch, indicating comparable fit to the new data. On the old data, Shuffled SFT keeps achieving lower loss but Ordered SFT's loss flattens and creeps up: it loses fit to the solutions it has already trained on.</p>
-  </section>
-</div>
-
 <div class="wide">
   <div class="panel" id="p-oldnew">
     <div class="panel-head">
       <div>
-        <p class="panel-title">SFT loss on old and new rollouts</p>
-        <p class="panel-sub"><span class="fig-src">(Paper, Figure 3)</span></p>
+        <p class="panel-title">Ordered SFT loses fit to the rollouts it has already trained on</p>
+        <p class="panel-sub">SFT loss on <em>old</em> rollouts, every batch already trained on, and on <em>new</em> rollouts, the batch being trained on now. <span class="fig-src">(Paper, Figure 3)</span></p>
       </div>
       <div class="legend">
         <span><i class="key" style="background:var(--ordered)"></i>Ordered SFT</span>
@@ -495,7 +473,15 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <p>However, while Shuffled SFT reduces forgetting, its random ordering requires access to rollouts from future steps and is therefore infeasible in a real, online training scenario. Instead, experience replay, a common method in continual learning and RL used to remedy catastrophic forgetting (<a href="https://arxiv.org/abs/1811.11682">Rolnick et al., 2019</a>), offers a practical way to retain access to earlier successes by mixing historical rollouts with current ones. This also gives us a natural way to address the non-stationarity, and we test whether this works in the Ordered SFT setting.</p>
+    <div class="callout">
+      <span class="k">Takeaway</span>
+      <p>The endogenous curriculum can drive forgetting even without RL optimization: training on the same rollouts in RL order forgets more than training on them shuffled.</p>
+    </div>
+  </section>
+
+  <section class="section" id="replay-idea">
+    <h2>Could experience replay mitigate forgetting?</h2>
+    <p>Shuffled SFT forgets less, but it needs rollouts from future steps, so it cannot be used during online training. It does look a lot like experience replay, which mixes earlier successes back in alongside current rollouts (<a href="https://arxiv.org/abs/1811.11682">Rolnick et al., 2019</a>). We test whether replay mitigates forgetting in Ordered SFT.</p>
   </section>
 </div>
 
@@ -511,43 +497,50 @@ mjx-container[display="true"]{margin:18px 0!important}
 <div class="wrap">
   <section class="section" style="border-top:0">
     <p>We find that replay in SFT can consistently reduce unrecovered loss, similar to the benefits of Shuffled SFT. We provide more details in the paper <span class="fig-src">(Paper, Section 3.2 and Table 2)</span>. Revisiting these examples reinforces previously learned solutions and provides a learning signal to prevent capabilities from being forgotten.</p>
-    <div class="callout">
-      <span class="k">Takeaway</span>
-      <p>The endogenous curriculum can drive forgetting even without RL optimization. It increases unrecovered loss and learning&ndash;forgetting oscillations, and hurts downstream performance. Conversely, removing its temporal ordering reduces forgetting and preserves greater coverage, motivating interventions to mitigate this induced non-stationarity during RL training.</p>
-    </div>
   </section>
 
   <section class="section" id="replay">
-    <h2>Mitigating endogenous forgetting in on-policy training</h2>
+    <h2>How can we mitigate endogenous forgetting in on-policy training?</h2>
     <p>Building on the findings from our SFT experiments, we now investigate whether successful-trajectory replay can also reduce forgetting and improve generalization in on-policy RL.</p>
     <h3>Methodology: successful-trajectory replay</h3>
-    <p>We store verified successful trajectories in a buffer \(\mathcal{M}_t\), and at step \(t\) we let \(\nu_t\) denote the sampling distribution over entries in \(\mathcal{M}_t\). Motivated by self-imitation learning (<a href="https://arxiv.org/abs/1806.05635">Oh et al., 2018</a>), we add a token-normalized log-likelihood term to the on-policy objective:</p>
-    \[\mathcal J^{\mathrm{RR}}_t(\theta)=\mathcal J_t(\theta)+\lambda\,\mathbb E_{(q,o^+)\sim\nu_t}\!\left[\frac{1}{|o^+|}\sum_{\ell=1}^{|o^+|}\log\pi_\theta\!\left(o^+_\ell\mid q,o^+_{<\ell}\right)\right]\]
-    <p>The first term \(\mathcal J_t(\theta)\) is the current on-policy update objective, for example the GRPO objective evaluated on the on-policy batch at step \(t\); the second maintains the likelihood of previously discovered correct trajectories. Importantly this is a supervised maximum-likelihood update rather than an off-policy policy-gradient update, avoiding high-variance, importance-weighted gradients on stale trajectories.</p>
+    <p>We store verified successful trajectories in a buffer, and add a token-normalized log-likelihood term on replayed trajectories to the on-policy objective, motivated by self-imitation learning (<a href="https://arxiv.org/abs/1806.05635">Oh et al., 2018</a>). The first term is the current on-policy update objective; the second maintains the likelihood of previously discovered correct trajectories. Importantly this is a supervised maximum-likelihood update rather than an off-policy policy-gradient update, avoiding high-variance, importance-weighted gradients on stale trajectories.</p>
+    <details class="math">
+      <summary>Show the objective</summary>
+      \[\mathcal J^{\mathrm{RR}}_t(\theta)=\mathcal J_t(\theta)+\lambda\,\mathbb E_{(q,o^+)\sim\nu_t}\!\left[\frac{1}{|o^+|}\sum_{\ell=1}^{|o^+|}\log\pi_\theta\!\left(o^+_\ell\mid q,o^+_{<\ell}\right)\right]\]
+      <ul>
+        <li>\(\mathcal J_t(\theta)\) is the on-policy update objective at step \(t\), for example the GRPO objective evaluated on the on-policy batch.</li>
+        <li>\(\mathcal M_t\) is the buffer of verified successful trajectories stored so far, and \(\nu_t\) the sampling distribution over its entries. A sample \((q,o^+)\) is a prompt and a stored correct response.</li>
+        <li>\(|o^+|\) is that response's length in tokens and \(o^+_\ell\) its \(\ell\)-th token, so the inner sum is the log-probability the model gives the stored response, divided by its length.</li>
+        <li>\(\lambda\) sets how strongly the replay term counts.</li>
+      </ul>
+    </details>
   </section>
 
   <section class="section" data-sub id="results">
     <h2>Replay in RL reduces forgetting</h2>
     <p>Similar to what we observed in the SFT experiments, unrecovered loss continues to accumulate under standard RL, while replay sharply reduces forgetting and leaves a shorter right tail in \(V(q)\). We provide more results in Figure 5 and Table 2 in the paper.</p>
-    <p>Standard RL has a substantially longer right tail in per-prompt total variation \(V(q)\), indicating larger cumulative oscillations in prompt-level success probabilities. Replay reduces this tail and increases the fraction of prompts with monotonic improvement in all settings. At the paper's own threshold, \(V(q)>1\), standard RL leaves roughly twice to four times as many prompts in that regime as replay does.</p>
   </section>
 </div>
 
 <div class="wide">
-  <div class="panel" id="p-rl" data-static>
+  <div class="panel" id="p-rl">
     <div class="panel-head">
       <div>
-        <p class="panel-title">Replay reduces unrecovered loss and improves final performance</p>
+        <p class="panel-title">Replay attains somewhat less gain but forgets far less, so it ends higher</p>
       </div>
       <div class="ctrls">
+        <button class="ctl icon" data-act="replay" aria-label="Play animation"></button>
         <span class="legend">
           <span><i class="key" style="background:var(--standard)"></i>Standard RL</span>
           <span><i class="key" style="background:var(--replay)"></i>Replay</span>
         </span>
       </div>
     </div>
-    <div class="grid3 split">
-      <div data-rl="grid" style="display:contents"></div>
+    <div class="grid2 split">
+      <div class="cell">
+        <h4><span class="cell-tag">Attained gain and unrecovered loss</span></h4>
+        <svg class="chart" data-rld viewBox="0 0 330 244" role="img" aria-label="Mean pass@1 for standard RL and then RL with replay, each traced in turn with a bar riding its leading edge whose full height is the attained gain, split into the part still held and the part lost."></svg>
+      </div>
       <div class="cell" id="p-tv">
         <h4><span class="cell-tag">Prompt-level oscillations</span></h4>
         <div class="tvrow"><span>threshold</span><input id="tv-x" type="range" min="0" max="350" value="100" step="1" aria-label="Total-variation threshold"></div>
@@ -591,9 +584,8 @@ mjx-container[display="true"]{margin:18px 0!important}
   </section>
 
   <section class="section" data-sub id="sustained">
-    <h2>Replay helps sustain learning</h2>
+    <h2>Why does replay sustain learning?</h2>
     <p>Although attained gains continue to accumulate, pass@1 under standard RL begins to plateau early as growing unrecovered loss increasingly offsets these gains. Replay substantially suppresses this accumulation of forgetting, allowing pass@1 to continue improving while preserving higher solution coverage.</p>
-    <p>Under standard RL, pass@1 improves while pass@128 substantially declines, with unrecovered forgetting accumulating throughout training. Replay reduces \(\mathcal F^{\mathrm{unrec}}(t)\), preserving more solution coverage and yielding better final pass@1.</p>
   </section>
 </div>
 
@@ -614,14 +606,10 @@ mjx-container[display="true"]{margin:18px 0!important}
   </div>
 </div>
 
-<div class="wrap">
-  <section class="section" style="border-top:0;padding-top:0">
-    <h3>Case study: forgetting can eliminate the learning signal</h3>
-    <p>On <span class="tt">Cryptarithm</span>, standard RL largely stops improving within 150 steps. As the model forgets previously solved prompts, it stops sampling correct responses for them, leaving no group-relative learning signal, and the fraction of training prompts with non-zero group-relative advantages drops rapidly to zero &mdash; at which point there is nothing left to learn from. Replay recovers previously forgotten prompts and maintains a higher fraction.</p>
-  </section>
-</div>
-
 <div class="wide">
+  <details class="math more">
+    <summary>Extreme case: forgetting can eliminate the learning signal</summary>
+    <p>On <span class="tt">Cryptarithm</span>, standard RL largely stops improving within 150 steps. As the model forgets previously solved prompts, it stops sampling correct responses for them, leaving no group-relative learning signal, and the fraction of training prompts with non-zero group-relative advantages drops rapidly to zero &mdash; at which point there is nothing left to learn from. Replay recovers previously forgotten prompts and maintains a higher fraction.</p>
   <div class="panel" id="p-crypt" data-static>
     <div class="panel-head">
       <div>
@@ -636,6 +624,7 @@ mjx-container[display="true"]{margin:18px 0!important}
     </div>
     <div class="grid4" data-crypt="grid"></div>
   </div>
+  </details>
 </div>
 
 <div class="wrap">
@@ -647,7 +636,7 @@ mjx-container[display="true"]{margin:18px 0!important}
   </section>
 
   <section class="section" data-sub id="efficiency">
-    <h2>Efficiency benefits of replay</h2>
+    <h2>How does forgetting interact with hyperparameters?</h2>
     <p>As observed <a href="#results">above</a>, training oscillates between learning and forgetting. Intuitively, larger updates may amplify these oscillations, making previously learned solutions too unlikely to sample within the finite sampling budget. Smaller learning rates may stabilize training but also slow learning. We therefore investigate whether replay can support larger learning rates than standard RL, with KL regularization as an additional baseline.</p>
     <p>We sweep the learning rate from \(6\times10^{-7}\) to \(6\times10^{-6}\). Standard RL collapses at learning rates of \(3\times10^{-6}\) and above. KL regularization does not consistently prevent collapse, whereas replay remains stable and continues improving. By using a larger learning rate, training with replay can reach the performance frontier earlier and ultimately outperform standard RL.</p>
     <p>The learning and forgetting dynamics help explain why replay is more effective than simply restricting policy changes. Across the sweep, within each method, runs at larger learning rates accumulate greater unrecovered loss: the larger the update, the more forgetting. KL regularization substantially constrains both attained gain and unrecovered loss, but does not necessarily yield less forgetting: KL at \(3\times10^{-6}\) attains lower gain and higher unrecovered loss than replay at \(6\times10^{-6}\). Replay keeps unrecovered loss low while continuing to learn, allowing larger updates to translate into sustained performance improvements.</p>
@@ -1090,9 +1079,6 @@ if(DATA.rl && DATA.rl.length){
     q.H=128; if(!i) q.note="Qwen2.5-3B \u00b7 Polaris-53K \u00b7 Math";
     return q;
   }),"passk");
-  var rlCtl=mountFigure("p-rl",DATA.rl[0].panels,"rl",DATA.rl[0]);
-  var rlRoot=document.getElementById("p-rl");
-  if(rlCtl&&rlRoot) rlCtl.setMode("lf");
 }
 if(DATA.cryptarithm) mountFigure("p-crypt",DATA.cryptarithm,"crypt");
 
@@ -1600,20 +1586,10 @@ var DECOMP_SET=null;
    band between them is the unrecovered loss. Curves read out of
    the paper's running-peak figure.
    ============================================================ */
-(function(){
-  var root=document.getElementById("p-sft"); if(!root) return;
-  var svg=root.querySelector("svg[data-sftd]"); if(!svg) return;
-  var BASE=15.5;
-  var G={
-    ordered:[[0,0],[107,7.85],[214,8.93],[322,10.48],[429,11.96],[536,12.74],[643,13.41],[750,13.95],[858,14.67],[965,15.16],[1072,15.61]],
-    shuffled:[[0,0],[107,10.25],[214,10.90],[322,11.69],[429,12.27],[536,12.72],[643,13.07],[750,13.36],[858,13.66],[965,13.97],[1072,14.29]]
-  };
-  var F={
-    ordered:[[0,0],[107,1.33],[214,1.87],[322,2.51],[429,3.51],[536,5.23],[643,5.99],[750,6.39],[858,6.24],[965,6.95],[1072,7.82]],
-    shuffled:[[0,0],[107,1.28],[214,1.88],[322,2.30],[429,2.74],[536,2.87],[643,3.31],[750,3.51],[858,3.82],[965,3.84],[1072,4.03]]
-  };
-  var ARM=[{k:"ordered",t:"Ordered SFT",c:"#4c5b8a"},
-           {k:"shuffled",t:"Shuffled SFT",c:"#e39a32"}];
+function mountGainLoss(cfg){
+  var root=document.getElementById(cfg.id); if(!root) return;
+  var svg=root.querySelector(cfg.sel); if(!svg) return;
+  var BASE=cfg.base, G=cfg.G, F=cfg.F, ARM=cfg.arms;
   var P={},lo=1e9,hi=-1e9;
   ARM.forEach(function(a){
     P[a.k]=G[a.k].map(function(p,i){ return [p[0],BASE+p[1]-F[a.k][i][1]]; });
@@ -1623,7 +1599,7 @@ var DECOMP_SET=null;
   var pad=(hi-lo)*0.10||1; lo-=pad; hi+=pad;
 
   var L=52,R=266,T=14,B=170;
-  var x0=0,x1=G.ordered[G.ordered.length-1][0];
+  var x0=0,x1=G[ARM[0].k][G[ARM[0].k].length-1][0];
   function X(v){ return L+(v-x0)/((x1-x0)||1)*(R-L); }
   function Y(v){ return B-(v-lo)/((hi-lo)||1)*(B-T); }
 
@@ -1633,7 +1609,7 @@ var DECOMP_SET=null;
     svg.appendChild(txt(el("text",{x:L-6,y:(Y(v)+3.5).toFixed(1),"text-anchor":"end",
       fill:"#8a8f96","font-size":11,"font-family":MONO}),String(v)));
   });
-  [0,500,1000].forEach(function(v){
+  cfg.xticks.forEach(function(v){
     svg.appendChild(el("line",{x1:X(v).toFixed(1),y1:B,x2:X(v).toFixed(1),y2:B+4,
       stroke:"#c9ced3","stroke-width":1}));
     svg.appendChild(txt(el("text",{x:X(v).toFixed(1),y:B+15,"text-anchor":"middle",
@@ -1641,7 +1617,7 @@ var DECOMP_SET=null;
   });
   svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
   svg.appendChild(txt(el("text",{x:(L+R)/2,y:B+28,"text-anchor":"middle",fill:"#8a8f96",
-    "font-size":11}),"gradient steps"));
+    "font-size":11}),cfg.xlabel));
   svg.appendChild(el("line",{x1:L,y1:Y(BASE).toFixed(1),x2:318,y2:Y(BASE).toFixed(1),
     stroke:"#c9ced3","stroke-width":1,"stroke-dasharray":"3 3"}));
 
@@ -1650,8 +1626,9 @@ var DECOMP_SET=null;
   svg.appendChild(txt(el("text",{x:298,y:B+15,"text-anchor":"middle",fill:"#8a8f96",
     "font-size":11,"font-family":MONO}),"final"));
 
-  /* what each mark means, so the dashed line reads on its own */
-  [["mean pass@1","solid"],["best attained so far","dash"],["gain = net + lost","bar"]]
+  /* what each mark means. there is no running-peak curve any more: the top
+     of the bar is the best attained so far, so the curve was redundant */
+  [["mean pass@1","solid"],["attained gain (top = best so far)","bar"]]
   .forEach(function(r,i){
     var y=22+i*13;
     if(r[1]==="bar"){
@@ -1669,20 +1646,22 @@ var DECOMP_SET=null;
      its full height is the attained gain, split into what is still held
      (green) and what was lost (red) */
   var art=ARM.map(function(a,i){
-    var peak=svg.appendChild(el("polyline",{fill:"none",stroke:a.c,"stroke-width":1.3,
-      "stroke-dasharray":"4 3","stroke-opacity":.75,"stroke-linejoin":"round",points:""}));
     var cur=svg.appendChild(el("polyline",{fill:"none",stroke:a.c,"stroke-width":2,
       "stroke-linejoin":"round","stroke-linecap":"round",points:""}));
+    /* ties the leading dot to the split in the bar, so it reads as the same
+       number shown twice rather than two unrelated marks */
+    var conn=svg.appendChild(el("line",{stroke:a.c,"stroke-width":1,"stroke-dasharray":"2 2",
+      "stroke-opacity":0,x1:0,y1:0,x2:0,y2:0}));
     var dot=svg.appendChild(el("circle",{r:3,fill:a.c,cx:X(0),cy:Y(BASE)}));
     var y=B+(i?63:46);
-    svg.appendChild(el("rect",{x:L,y:y-8,width:8,height:8,rx:1.5,fill:a.c}));
+    var key=svg.appendChild(el("rect",{x:L,y:y-8,width:8,height:8,rx:1.5,fill:a.c}));
     var rg=svg.appendChild(txt(el("text",{x:L+16,y:y,fill:"#3c4043","font-size":12,
       "font-weight":600,"font-family":MONO}),""));
     var rf=svg.appendChild(txt(el("text",{x:L+88,y:y,fill:"#b4402a","font-size":12,
       "font-weight":600,"font-family":MONO}),""));
     var rn=svg.appendChild(txt(el("text",{x:L+172,y:y,fill:"#2f7a52","font-size":12,
       "font-weight":600,"font-family":MONO}),""));
-    return {a:a,peak:peak,cur:cur,dot:dot,rg:rg,rf:rf,rn:rn};
+    return {a:a,cur:cur,conn:conn,dot:dot,key:key,rg:rg,rf:rf,rn:rn};
   });
 
   var BW=12,GAP=7,GX=283;
@@ -1691,51 +1670,103 @@ var DECOMP_SET=null;
     o.lost=svg.appendChild(el("rect",{fill:"#b4402a","fill-opacity":.46,x:0,y:0,width:BW,height:0}));
     o.rim =svg.appendChild(el("rect",{fill:"none",stroke:o.a.c,"stroke-width":1,
       "stroke-opacity":.55,x:0,y:0,width:BW,height:0}));
+    /* the boundary between held and lost sits at the curve's current value,
+       so give it a real line the eye can follow back to the dot */
+    o.split=svg.appendChild(el("line",{stroke:o.a.c,"stroke-width":1.4,
+      "stroke-opacity":0,x1:0,y1:0,x2:0,y2:0}));
   });
 
+  /* The two arms are traced one after the other. While an arm is being
+     drawn its bar rides the leading edge of its own curve, so the line
+     reads as pushing the bar along; once the curve is complete the bar
+     moves out of the way into the gutter and the next arm starts. The
+     final frame is the two bars side by side, as before. */
+  function seg(u,a,b){ return u<=a?0:(u>=b?1:(u-a)/(b-a)); }
+  function ease(t){ return t*t*(3-2*t); }
+  var TRACE0=0.40, PARK0=0.50, TRACE1=0.92;
+  var yb=Y(BASE);
+
   function render(u){
-    var endX=x0+(x1-x0)*u, cxE=X(x0);
-    var st=art.map(function(o){
+    var prog=[seg(u,0,TRACE0),seg(u,PARK0,TRACE1)],
+        park=[ease(seg(u,TRACE0,PARK0)),ease(seg(u,TRACE1,1))];
+    art.forEach(function(o,i){
+      var up=prog[i];
+      if(up<=0){
+        o.cur.setAttribute("points","");
+        o.dot.setAttribute("opacity",0);
+        o.conn.setAttribute("stroke-opacity",0);
+        o.held.setAttribute("height",0);
+        o.lost.setAttribute("height",0);
+        o.rim.setAttribute("height",0);
+        o.split.setAttribute("stroke-opacity",0);
+        o.key.setAttribute("opacity",0);
+        o.rg.textContent=""; o.rf.textContent=""; o.rn.textContent="";
+        return;
+      }
+      o.dot.setAttribute("opacity",1);
+      o.key.setAttribute("opacity",1);
       var s=P[o.a.k], g=G[o.a.k], f=F[o.a.k];
-      var cx=[],cy=[],py=[],i,last=0;
-      for(i=0;i<s.length;i++){
-        if(s[i][0]>endX && i>0) break;
-        cx.push(X(s[i][0])); cy.push(Y(s[i][1])); py.push(Y(BASE+g[i][1])); last=i;
+      var endX=x0+(x1-x0)*up, cu=[],last=0,yc=0,yp=0,lx=X(x0),k;
+      for(k=0;k<s.length;k++){
+        if(s[k][0]>endX && k>0) break;
+        lx=X(s[k][0]); yc=Y(s[k][1]); yp=Y(BASE+g[k][1]);
+        cu.push(lx.toFixed(1)+","+yc.toFixed(1)); last=k;
       }
-      var pk=[],cu=[];
-      for(i=0;i<cx.length;i++){
-        pk.push(cx[i].toFixed(1)+","+py[i].toFixed(1));
-        cu.push(cx[i].toFixed(1)+","+cy[i].toFixed(1));
-      }
-      o.peak.setAttribute("points",pk.join(" "));
       o.cur.setAttribute("points",cu.join(" "));
-      o.dot.setAttribute("cx",cx[cx.length-1].toFixed(1));
-      o.dot.setAttribute("cy",cy[cy.length-1].toFixed(1));
+      o.dot.setAttribute("cx",lx.toFixed(1));
+      o.dot.setAttribute("cy",yc.toFixed(1));
       var NET=s[last][1]-BASE;
       o.rg.textContent="gain "+g[last][1].toFixed(1);
       o.rf.textContent="− lost "+f[last][1].toFixed(1);
       o.rn.textContent="= net "+(NET>=0?"+":"−")+Math.abs(NET).toFixed(1);
-      cxE=Math.max(cxE,cx[cx.length-1]);
-      return {o:o,yc:cy[cy.length-1],yp:py[py.length-1]};
-    });
-    /* the pair rides the leading edge of the curves, then eases into the
-       gutter over the last stretch so it ends parked on the right */
-    var lead=cxE+8, s=u<=.84?0:(u-.84)/.16;
-    s=s*s*(3-2*s);
-    var gx=lead+(GX-lead)*s;
-    var yb=Y(BASE);
-    st.forEach(function(q,i){
-      var x=gx+i*(BW+GAP), o=q.o;
-      o.held.setAttribute("x",x.toFixed(1)); o.held.setAttribute("y",q.yc.toFixed(1));
-      o.held.setAttribute("height",Math.max(0,yb-q.yc).toFixed(1));
-      o.lost.setAttribute("x",x.toFixed(1)); o.lost.setAttribute("y",q.yp.toFixed(1));
-      o.lost.setAttribute("height",Math.max(0,q.yc-q.yp).toFixed(1));
-      o.rim.setAttribute("x",x.toFixed(1)); o.rim.setAttribute("y",q.yp.toFixed(1));
-      o.rim.setAttribute("height",Math.max(0,yb-q.yp).toFixed(1));
+
+      var lead=lx+8, slot=GX+i*(BW+GAP), bx=lead+(slot-lead)*park[i];
+      o.held.setAttribute("x",bx.toFixed(1)); o.held.setAttribute("y",yc.toFixed(1));
+      o.held.setAttribute("height",Math.max(0,yb-yc).toFixed(1));
+      o.lost.setAttribute("x",bx.toFixed(1)); o.lost.setAttribute("y",yp.toFixed(1));
+      o.lost.setAttribute("height",Math.max(0,yc-yp).toFixed(1));
+      o.rim.setAttribute("x",bx.toFixed(1)); o.rim.setAttribute("y",yp.toFixed(1));
+      o.rim.setAttribute("height",Math.max(0,yb-yp).toFixed(1));
+      o.split.setAttribute("x1",bx.toFixed(1)); o.split.setAttribute("x2",(bx+BW).toFixed(1));
+      o.split.setAttribute("y1",yc.toFixed(1)); o.split.setAttribute("y2",yc.toFixed(1));
+      o.split.setAttribute("stroke-opacity",.85);
+      /* the tie only reads while the bar is still beside its own dot */
+      o.conn.setAttribute("x1",(lx+3.5).toFixed(1)); o.conn.setAttribute("x2",bx.toFixed(1));
+      o.conn.setAttribute("y1",yc.toFixed(1)); o.conn.setAttribute("y2",yc.toFixed(1));
+      o.conn.setAttribute("stroke-opacity",(0.55*(1-park[i])).toFixed(2));
     });
   }
-  mountPlayer(root,3600,render);
-})();
+  mountPlayer(root,cfg.dur||5600,render);
+}
+
+/* the offline SFT experiment: same rollouts, RL order vs shuffled */
+mountGainLoss({id:"p-sft",sel:"svg[data-sftd]",base:15.5,
+  G:{
+    ordered:[[0,0],[107,7.85],[214,8.93],[322,10.48],[429,11.96],[536,12.74],[643,13.41],[750,13.95],[858,14.67],[965,15.16],[1072,15.61]],
+    shuffled:[[0,0],[107,10.25],[214,10.90],[322,11.69],[429,12.27],[536,12.72],[643,13.07],[750,13.36],[858,13.66],[965,13.97],[1072,14.29]]
+  },
+  F:{
+    ordered:[[0,0],[107,1.33],[214,1.87],[322,2.51],[429,3.51],[536,5.23],[643,5.99],[750,6.39],[858,6.24],[965,6.95],[1072,7.82]],
+    shuffled:[[0,0],[107,1.28],[214,1.88],[322,2.30],[429,2.74],[536,2.87],[643,3.31],[750,3.51],[858,3.82],[965,3.84],[1072,4.03]]
+  },
+  arms:[{k:"ordered",t:"Ordered SFT",c:"#4c5b8a"},
+        {k:"shuffled",t:"Shuffled SFT",c:"#e39a32"}],
+  xticks:[0,500,1000],xlabel:"gradient steps"});
+
+/* the same decomposition for RL, read out of the paper's own curves */
+if(DATA.rl && DATA.rl.length){
+  var RLS={};
+  DATA.rl[0].panels.forEach(function(q){ RLS[q.title]=q.series; });
+  var RG=RLS["Attained gain (pp)"], RF=RLS["Unrecovered loss (pp)"], R1=RLS["Pass@1 (%)"];
+  if(RG && RF && R1){
+    mountGainLoss({id:"p-rl",sel:"svg[data-rld]",base:R1.standard[0][1],
+      G:{standard:RG.standard,replay:RG.replay},
+      F:{standard:RF.standard,replay:RF.replay},
+      arms:[{k:"standard",t:"Standard RL",c:"#123b5d"},
+            {k:"replay",t:"Replay",c:"#e66a2c"}],
+      xticks:[0,2000,4000],xlabel:"training step"});
+  }
+}
 
 /* ============================================================
    Loss on old vs new rollouts during SFT (Figure 3). Both
