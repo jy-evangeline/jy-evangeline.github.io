@@ -177,7 +177,7 @@ button.ctl.icon svg{display:block}
 .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
 @media (max-width:700px){.grid2{grid-template-columns:1fr}}
 .cell.trace h4{min-height:0;margin-bottom:1px}
-.cell-tag{font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);
+.cell-tag{font-size:.78rem;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);
   font-weight:700;margin:0 7px 0 0}
 .cell-sub{font-size:.79rem;color:var(--muted);margin:0 0 6px}
 .cell h4 .cell-sub{display:inline;margin:0;font-weight:400}
@@ -186,7 +186,7 @@ button.ctl.icon svg{display:block}
 .grid3.split > .cell h4{min-height:3.2em;margin-bottom:6px}
 #p-sft .grid3.split > .cell h4,
 #p-sft .grid2.split > .cell h4{min-height:0;margin-bottom:6px}
-.grid3.split .cell-tag{letter-spacing:.04em;font-size:.645rem;margin-right:6px;white-space:nowrap}
+.grid3.split .cell-tag{letter-spacing:.04em;font-size:.72rem;margin-right:6px;white-space:nowrap}
 .grid3.split .cell h4 .cell-sub{font-size:.72rem;white-space:nowrap}
 .cell h4 .cell-note{display:block;font-weight:600;margin-top:2px}
 
@@ -240,7 +240,7 @@ svg.chart{display:block;width:100%;height:auto}
 #p-decomp .grid2.split > .cell h4{min-height:3.2em;margin-bottom:6px}
 #p-decomp .grid2.split .cell h4 .cell-sub{font-size:.72rem;white-space:nowrap}
 .grid2.split > .cell + .cell{border-left:1px solid var(--line);padding-left:18px}
-.grid2.split .cell-tag{letter-spacing:.04em;font-size:.645rem;margin-right:6px;white-space:nowrap}
+.grid2.split .cell-tag{letter-spacing:.04em;font-size:.72rem;margin-right:6px;white-space:nowrap}
 @media (max-width:860px){.grid2.split > .cell + .cell{border-left:0;padding-left:0}}
 /* legends ride along in the header row instead of claiming a line of their own */
 .panel-head .legend{margin:0;font-size:.8rem}
@@ -383,7 +383,6 @@ mjx-container[display="true"]{margin:18px 0!important}
       <div>
         <p class="panel-title">Examples of endogenous forgetting</p>
       </div>
-      <p class="panel-sub" style="margin:2px 0 0;font-size:.8rem;text-align:right">Estimated pass@1 for <em>one test prompt</em> over training steps \(t\) under standard RL.</p>
     </div>
     <div class="grid2" data-two></div>
   </div>
@@ -516,7 +515,7 @@ mjx-container[display="true"]{margin:18px 0!important}
   <div class="panel" id="p-rl">
     <div class="panel-head">
       <div>
-        <p class="panel-title">Replay attains somewhat less gain but forgets far less, so it ends higher</p>
+        <p class="panel-title">Replay reduces unrecovered loss and prompt-level oscillations</p>
       </div>
       <div class="ctrls">
         <button class="ctl icon" data-act="replay" aria-label="Play animation"></button>
@@ -1858,9 +1857,6 @@ if(DATA.rl && DATA.rl.length){
     add(q,at);
     ins.push(q);
   }
-  add(svg.appendChild(txt(el("text",{x:LX,y:R2+TH2+18,fill:"#8a8f96","font-size":10.5}),
-    "each outlined tile is a historical rollout — its line points back to where it was generated")),0.80);
-
   /* --- footer ----------------------------------------------------------- */
   var fy=R2+TH2+30;
   var kx=RX-110;
