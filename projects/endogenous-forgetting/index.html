@@ -353,8 +353,8 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" id="metrics">
-    <p>To answer this question, we want to track the learning and forgetting dynamics for each sample. Aggregate final performance metrics conceal the learning dynamics. We decompose the net pass@1 gain into an <em>attained gain</em> and an <em>unrecovered loss</em>, and we define a metric to track how stable the training is, measuring how much a prompt oscillates between being learned and unlearned over training.</p>
-    <p>We find that the endogenous curriculum can result in two negative consequences:</p>
+    <p>To answer this question, we want to track the learning and forgetting dynamics for each sample during RL training. Aggregate final performance metrics conceal how each sample learns and forgets. We decompose the net pass@1 gain into an <em>attained gain</em> and an <em>unrecovered loss</em>, and we define a metric to track how stable the training is, measuring how much a prompt oscillates between being learned and unlearned over training.</p>
+    <p>We observe that the endogenous curriculum can result in two negative consequences:</p>
     <ul class="clean nomark">
       <li><strong>(1) Oscillation between learning and forgetting.</strong> The policy may drift slowly from previously mastered prompts, which oscillate between being learned and unlearned, damaging post-training sample efficiency.</li>
       <li><strong>(2) Unrecovered loss.</strong> More severely, the policy might rapidly move so far away that it is unable to produce rewarding sequences even occasionally. Because recovery would require sampling a correct rollout, which the updated policy cannot, the model does not regain the capability.</li>
@@ -433,8 +433,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 <div class="wrap">
   <section class="section" style="border-top:0">
     <p>Interestingly, Ordered SFT closely tracks the dynamics of RL training, with similar final performance, while Shuffled SFT exhibits different behavior. Specifically, if we look at the dynamics of learning and forgetting, Ordered SFT reaches higher final attained gains but incurs greater unrecovered loss, meaning it forgets more over the course of training than Shuffled SFT.</p>
-    <p>Due to greater unrecovered loss, Ordered SFT achieves lower final pass@1 and shows greater degradation in solution coverage, with lower final pass@64 than Shuffled SFT. Since large-\(k\) pass@\(k\) is more sensitive to changes on low-success prompts, this suggests greater coverage loss on prompts the model solves only rarely.</p>
-    <p>Measuring the cumulative change in each prompt's success probability with the total variation \(V(q)\) defined above, Ordered SFT shows a longer right tail than Shuffled SFT, indicating larger accumulated oscillations in estimated prompt-level success probabilities.</p>
+    <p>Due to greater unrecovered loss, Ordered SFT achieves lower final pass@1 and shows greater degradation in solution coverage, with lower final pass@64 than Shuffled SFT. Measuring \(V(q)\) defined above during the training, Ordered SFT shows a longer right tail than Shuffled SFT, indicating larger accumulated oscillations in estimated prompt-level success probabilities.</p>
   </section>
 </div>
 
@@ -1993,7 +1992,8 @@ mountGainLoss({id:"p-sft",sel:"svg[data-sftd]",base:15.5,
         {k:"shuffled",t:"Shuffled SFT",c:"#e39a32"}],
   xticks:[0,500,1000],xlabel:"gradient steps",
   mark:{arm:0,text:"more forgetting!",c:"#b4402a"},
-  final:[{lab:"final pass@1",v:[23.2,26.0]},{lab:"final pass@64",v:[51.9,59.4]}]});
+  final:[{lab:"final pass@1",v:[23.2,26.0]},
+         {lab:"final pass@64",v:[51.9,59.4],note:"higher coverage"}]});
 
 /* the same decomposition for RL, read out of the paper's own curves */
 if(DATA.rl && DATA.rl.length){
