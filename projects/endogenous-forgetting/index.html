@@ -158,6 +158,7 @@ button.ctl.icon svg{display:block}
 #p-rl .cell{display:flex;flex-direction:column}
 #p-rl .cell > .chart + .sub-chart-cap{margin-top:6px}
 #p-rl .cell > .sub-chart-cap{font-size:.72rem}
+#p-rl .cell > .sub-chart-cap.tvcap{font-size:.95rem;margin-top:10px}
 #p-rl .cell > .sub-chart-cap.mark{font-weight:600;margin:1px 0 0}
 #p-rl .cell .tvrow{display:flex;align-items:center;gap:8px;height:20px;margin:0 0 6px;
   font-size:.72rem;color:var(--muted)}
@@ -217,6 +218,14 @@ ol.qs ul.ans li::before{content:"";position:absolute;left:-14px;top:.6em;width:6
 .sub-chart-cap{font-size:.8rem;color:var(--muted);margin:0 0 6px}
 .sub-chart-cap.kv2{display:grid;grid-template-columns:auto auto;justify-content:center;column-gap:12px;row-gap:1px}
 .sub-chart-cap strong{color:var(--ink-2);font-weight:600}
+/* the share-above-threshold readout on the RL panel: the headline number of
+   the figure, so it is set larger and centred under the chart. The callout
+   is taken out of flow so that the line itself still centres on the box. */
+.sub-chart-cap.tvcap{text-align:center;padding-bottom:1.3em}
+.tvwin{position:relative;display:inline-block}
+.tvwin > b{color:var(--replay);border:1px solid var(--replay);border-radius:3px;padding:0 5px}
+.tvnote{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:3px;
+  white-space:nowrap;color:var(--replay);font-weight:600;font-size:.86em}
 .cell h4{font-size:.82rem;font-weight:600;margin:0 0 2px;color:var(--ink-2);min-height:2.2em}
 #p-exo .cell h4{min-height:0}
 #p-qual .cell h4{min-height:2.9em}
@@ -277,7 +286,7 @@ mjx-container[display="true"]{margin:18px 0!important}
       <a href="#replay">Replay</a>
       <a href="#results">Reduces forgetting</a>
       <a href="#sustained">Sustains learning</a>
-      <a href="#efficiency">Hyperparameters</a>
+      <a href="#efficiency">Learning rates</a>
       <a href="#bibtex">Citation</a>
     </div>
   </div>
@@ -349,7 +358,6 @@ mjx-container[display="true"]{margin:18px 0!important}
       </div>
     </div>
     <div class="legend" style="margin-top:8px">
-      <span>one test prompt</span>
       <button class="ctl icon" data-act="replay" aria-label="Play animation" style="margin-left:auto"></button>
     </div>
   </div>
@@ -452,24 +460,6 @@ mjx-container[display="true"]{margin:18px 0!important}
   </div>
 </div>
 
-<div class="wide">
-  <details class="math more">
-    <summary>Forgetting at the level of the training rollouts</summary>
-  <div class="panel" id="p-oldnew">
-    <div class="panel-head">
-      <div>
-        <p class="panel-title">Ordered SFT loses fit to the rollouts it has already trained on</p>
-        <p class="panel-sub">SFT loss on <em>old</em> rollouts, every batch already trained on, and on <em>new</em> rollouts, the batch being trained on now. <span class="fig-src">(Paper, Figure 3)</span></p>
-      </div>
-      <div class="legend">
-        <span><i class="key" style="background:var(--ordered)"></i>Ordered SFT</span>
-        <span><i class="key" style="background:var(--shuffled)"></i>Shuffled SFT</span>
-      </div>
-    </div>
-    <div class="grid2" data-oldnew></div>
-  </div>
-  </details>
-</div>
 
 <div class="wrap">
   <section class="section" style="border-top:0">
@@ -545,9 +535,9 @@ mjx-container[display="true"]{margin:18px 0!important}
         <h4><span class="cell-tag">Prompt-level oscillations</span></h4>
         <div class="tvrow"><span>threshold</span><input id="tv-x" type="range" min="0" max="350" value="100" step="1" aria-label="Total-variation threshold"></div>
         <svg class="chart" data-tv viewBox="0 0 330 196" role="img" aria-label="Density of per-prompt total variation for standard RL and replay, with a movable threshold that reports the share of prompts above it."></svg>
-        <p class="sub-chart-cap">share with \(V(q)>\)<span data-tv="cut" class="tt">1.00</span>:
+        <p class="sub-chart-cap tvcap">share with \(V(q)>\)<span data-tv="cut" class="tt">1.00</span>:
           <b style="color:var(--standard)" data-tv="std">0%</b> vs
-          <span style="display:inline-block;vertical-align:top;width:3.4em;white-space:nowrap"><b style="color:var(--replay);border:1px solid var(--replay);border-radius:3px;padding:0 5px" data-tv="rep">0%</b><span style="display:block;color:var(--replay);font-weight:600;margin-left:-6px">less oscillations!</span></span></p>
+          <span class="tvwin"><b data-tv="rep">0%</b><span class="tvnote">less oscillations!</span></span></p>
       </div>
     </div>
   </div>
@@ -555,7 +545,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wide">
   <details class="math more">
-    <summary>Individual prompt examples</summary>
+    <summary>Qualitative examples of prompt-level learning and forgetting</summary>
     <p>The same dynamics are visible on individual prompts. Under standard RL a prompt can be solved reliably and then lost, learned during RL and then lost again, or repeatedly lost and recovered; with replay the same prompts stay solved, and in some cases are learned earlier.</p>
   <div class="panel" id="p-qual">
     <div class="panel-head">
@@ -634,7 +624,7 @@ mjx-container[display="true"]{margin:18px 0!important}
   </section>
 
   <section class="section" data-sub id="efficiency">
-    <h2>How does forgetting interact with hyperparameters?</h2>
+    <h2>How does forgetting interact with learning rates?</h2>
     <p>As seen <a href="#results">above</a>, training oscillates between learning and forgetting. Intuitively, larger updates may amplify these oscillations, making previously learned solutions too unlikely to sample within the finite sampling budget. Smaller learning rates may stabilize training but also slow learning. We therefore investigate whether replay can support larger learning rates than standard RL, with KL regularization as an additional baseline.</p>
     <p>We sweep the learning rate from \(6\times10^{-7}\) to \(6\times10^{-6}\). By using a larger learning rate, training with replay can reach the performance frontier earlier and ultimately outperform standard RL.</p>
   </section>
@@ -1791,103 +1781,6 @@ if(DATA.rl && DATA.rl.length){
       xticks:[0,2000,4000],xlabel:"training step"});
   }
 }
-
-/* ============================================================
-   Loss on old vs new rollouts during SFT (Figure 3). Both
-   arrangements fit the current batch equally well; only the
-   ordered stream loses its fit to the batches already seen.
-   ============================================================ */
-(function(){
-  var root=document.getElementById("p-oldnew"); if(!root) return;
-  var host=root.querySelector("[data-oldnew]"); if(!host) return;
-  var OLN=[{"model":"Old data","xticks":[0.0,25.0,50.0],"yticks":[0.4,0.6],"series":{"ordered":[[6.0,0.53376],[13.0,0.6347],[20.0,0.56234],[26.0001,0.51772],[32.0001,0.49644],[39.0001,0.49852],[46.0001,0.50763],[52.0002,0.49204],[58.0002,0.54378],[65.0002,0.52849]],"shuffled":[[6.0,0.60192],[13.0,0.68989],[20.0,0.60098],[26.0001,0.54003],[32.0001,0.48897],[39.0001,0.44605],[46.0001,0.40466],[52.0002,0.37175],[58.0002,0.34224],[65.0002,0.32027]]}},{"model":"New data","xticks":[0.0,25.0,50.0],"yticks":[0.0,0.5,1.0],"series":{"ordered":[[6.0001,1.19428],[13.0001,0.40439],[20.0,0.28271],[26.0,0.24652],[32.0,0.19221],[39.0,0.12712],[45.9999,0.09193],[51.9999,0.12353],[57.9999,0.09285]],"shuffled":[[6.0001,1.23374],[13.0001,0.40675],[20.0,0.27878],[26.0,0.23882],[32.0,0.17965],[39.0,0.12086],[45.9999,0.08096],[51.9999,0.07864],[57.9999,0.06621]]}}];
-  var COL={ordered:"#4c5b8a",shuffled:"#e39a32"};
-  var NOTE={"Old data":"all batches seen before step t","New data":"the current batch at step t"};
-  OLN.forEach(function(pan){
-    var cell=document.createElement("div"); cell.className="cell";
-    var h=document.createElement("h4"); h.textContent=pan.model;
-    var sub=document.createElement("span"); sub.className="cell-sub";
-    sub.textContent="\u00a0 "+(NOTE[pan.model]||""); h.appendChild(sub); cell.appendChild(h);
-    var W=320,H=172,L=46,R=312,T=10,B=136;
-    var svg=el("svg",{viewBox:"0 0 "+W+" "+H,"class":"chart",role:"img",
-      "aria-label":"SFT loss on "+pan.model.toLowerCase()+" over SFT steps for ordered and shuffled SFT"});
-    var all=[].concat(pan.series.ordered||[],pan.series.shuffled||[]);
-    var xs=all.map(function(p){return p[0];}), ys=all.map(function(p){return p[1];});
-    var x0=0,x1=Math.max.apply(null,xs)*1.04;
-    var y0=0,y1=Math.max.apply(null,ys)*1.08;
-    function X(v){ return L+((v-x0)/(x1-x0))*(R-L); }
-    function Y(v){ return B-((v-y0)/(y1-y0))*(B-T); }
-    var step=y1>1?0.5:0.2, v;
-    for(v=0;v<=y1+1e-9;v+=step){
-      svg.appendChild(el("line",{x1:L,y1:Y(v).toFixed(1),x2:R,y2:Y(v).toFixed(1),
-        stroke:"#eef0f2","stroke-width":1}));
-      svg.appendChild(txt(el("text",{x:L-7,y:(Y(v)+3.3).toFixed(1),"text-anchor":"end",fill:"#8a8f96",
-        "font-size":11,"font-family":MONO}),v.toFixed(1)));
-    }
-    (pan.xticks||[]).forEach(function(t){
-      if(t>x1) return;
-      svg.appendChild(el("line",{x1:X(t).toFixed(1),y1:B,x2:X(t).toFixed(1),y2:B+4,
-        stroke:"#c9ced3","stroke-width":1}));
-      svg.appendChild(txt(el("text",{x:X(t).toFixed(1),y:B+15,"text-anchor":"middle",fill:"#8a8f96",
-        "font-size":11,"font-family":MONO}),String(t)));
-    });
-    svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
-    svg.appendChild(txt(el("text",{x:(L+R)/2,y:H-4,"text-anchor":"middle",fill:"#5f6368",
-      "font-size":12.5}),"SFT step  t"));
-    var yl=txt(el("text",{x:L-36,y:(T+B)/2,"text-anchor":"middle",fill:"#5f6368","font-size":12.5}),"CE loss");
-    yl.setAttribute("transform","rotate(-90 "+(L-36)+" "+((T+B)/2)+")");
-    svg.appendChild(yl);
-    /* the gap between the two arrangements, shaded, so the figure itself
-       shows where Ordered SFT keeps the higher loss */
-    var oa=pan.series.ordered||[], sh=pan.series.shuffled||[];
-    if(oa.length&&oa.length===sh.length){
-      var fwd=oa.map(function(q,i){ return (i?"L":"M")+X(q[0]).toFixed(1)+" "+Y(q[1]).toFixed(1); }).join(" ");
-      var bwd=sh.slice().reverse().map(function(q){ return "L"+X(q[0]).toFixed(1)+" "+Y(q[1]).toFixed(1); }).join(" ");
-      svg.appendChild(el("path",{d:fwd+" "+bwd+" Z",fill:"#4c5b8a","fill-opacity":.11,stroke:"none"}));
-    }
-    ["ordered","shuffled"].forEach(function(k){
-      var pts=pan.series[k]; if(!pts) return;
-      var d=pts.map(function(p,i){ return (i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1); }).join(" ");
-      var path=el("path",{d:d,fill:"none",stroke:COL[k],"stroke-width":2,
-        "stroke-linejoin":"round","stroke-linecap":"round"});
-      svg.appendChild(path);
-      pts.forEach(function(p){
-        svg.appendChild(el("circle",{cx:X(p[0]).toFixed(1),cy:Y(p[1]).toFixed(1),r:1.9,fill:COL[k]}));
-      });
-      if(!reduce){
-        try{
-          var len=path.getTotalLength ? path.getTotalLength() : 0;
-          if(len){
-            path.setAttribute("stroke-dasharray",len);
-            path.setAttribute("stroke-dashoffset",len);
-            path.appendChild(el("animate",{attributeName:"stroke-dashoffset",from:len,to:0,
-              dur:"1.1s",begin:"indefinite",fill:"freeze"}));
-          }
-        }catch(e){}
-      }
-      var last=pts[pts.length-1];
-      svg.appendChild(txt(el("text",{x:(X(last[0])-2).toFixed(1),y:(Y(last[1])+(k==="ordered"?-7:12)).toFixed(1),
-        "text-anchor":"end",fill:COL[k],"font-size":12,"font-weight":600,"font-family":MONO}),
-        last[1].toFixed(2)));
-    });
-    if(pan.model==="Old data" && oa.length && sh.length){
-      var oL=oa[oa.length-1], sL=sh[sh.length-1];
-      var bx=R-5, ya=Y(oL[1]), yb=Y(sL[1]);
-      svg.appendChild(el("path",{d:"M"+(bx-3.5)+" "+ya.toFixed(1)+" H"+bx+" V"+yb.toFixed(1)+" H"+(bx-3.5),
-        fill:"none",stroke:"#5f6368","stroke-width":.9}));
-      svg.appendChild(txt(el("text",{x:(bx-8).toFixed(1),y:((ya+yb)/2+3.5).toFixed(1),"text-anchor":"end",
-        fill:"#3c4043","font-size":12,"font-weight":700,"font-family":MONO}),
-        "+"+Math.abs(oL[1]-sL[1]).toFixed(2)));
-      svg.appendChild(txt(el("text",{x:L+2,y:B-8,fill:"#8a8f96","font-size":11}),
-        "shaded gap = fit lost on rollouts already trained on"));
-    } else if(oa.length){
-      svg.appendChild(txt(el("text",{x:R-2,y:T+10,"text-anchor":"end",fill:"#8a8f96","font-size":11}),
-        "same fit to the current batch"));
-    }
-    cell.appendChild(svg); host.appendChild(cell);
-  });
-  observeAnims(root);
-})();
 
 /* ============================================================
    What replay does to the Ordered SFT stream. Same run as the
