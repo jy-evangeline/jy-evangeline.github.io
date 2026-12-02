@@ -353,7 +353,7 @@ mjx-container[display="true"]{margin:18px 0!important}
   <div class="panel" id="p-decomp">
     <div class="grid2 split" data-stab>
       <div class="cell trace">
-        <h4><span class="cell-tag">Decomposition of learning and forgetting</span><span class="cell-note" style="font-weight:400;font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:14px"><span style="display:inline-flex;align-items:center;gap:6px"><i class="key" style="background:var(--faint)"></i>running peak</span><span>net <span data-d="net">0.00</span></span></span></h4>
+        <h4><span class="cell-tag">Decomposition of learning and forgetting</span></h4>
         <svg class="chart" data-decomp viewBox="0 0 360 202" role="img" aria-label="A prompt's success probability over checkpoints with its running peak, shading attained gain and unrecovered loss"></svg>
       </div>
     </div>
@@ -393,8 +393,12 @@ mjx-container[display="true"]{margin:18px 0!important}
   <section class="section" style="border-top:0">
     <p>The rest of this post takes up two questions in more detail:</p>
     <ol class="qs">
-      <li>How does the endogenous curriculum affect RL post-training?</li>
-      <li>How can we mitigate endogenous forgetting in on-policy training?</li>
+      <li>How does the endogenous curriculum affect RL post-training?
+        <p class="tldr">We run an offline SFT experiment on the successful trajectories collected during RL training, comparing the RL-induced order with a shuffled order.</p>
+      </li>
+      <li>How can we mitigate endogenous forgetting in on-policy training?
+        <p class="tldr">We study successful-trajectory replay as a simple mitigation and find that it reduces forgetting. Sweeping the learning rate, we also find that replay keeps training stable where standard RL collapses.</p>
+      </li>
     </ol>
   </section>
 </div>
@@ -442,10 +446,6 @@ mjx-container[display="true"]{margin:18px 0!important}
       <div class="cell">
         <h4><span class="cell-tag">Attained gain and unrecovered loss</span></h4>
         <svg class="chart" data-sftd viewBox="0 0 330 244" role="img" aria-label="Mean pass@1 for Ordered SFT and then Shuffled SFT, each traced in turn with a bar riding its leading edge whose full height is the attained gain, split into the part still held and the part lost."></svg>
-        <p class="sub-chart-cap kv2">
-            <span>final pass@1</span><span><b style="color:var(--ordered)">23.2</b> vs <b style="color:var(--shuffled)">26.0</b></span>
-            <span>final pass@64</span><span><b style="color:var(--ordered)">51.9</b> vs <b style="color:var(--shuffled)">59.4</b></span>
-          </p>
       </div>
       <div class="cell">
         <h4><span class="cell-tag">Prompt-level oscillations</span></h4>
@@ -1330,15 +1330,12 @@ var DECOMP_SET=null;
     }
     var dot=el("circle",{r:2.8,fill:"#1d1d1f",cx:X(s[0][0]).toFixed(1),cy:Y(s[0][1]).toFixed(1),opacity:0});
     svg.appendChild(dot);
-    var net=Math.abs(s[s.length-1][1]-s[0][1])/100;
     svg.appendChild(el("rect",{x:L-7,y:H-34,width:110,height:18,rx:3,
       fill:C.osc?DN:TRACE,"fill-opacity":.08,
       stroke:C.osc?DN:TRACE,"stroke-width":1,"stroke-opacity":.55}));
     var vlab=txt(el("text",{x:L,y:H-21,fill:"#1d1d1f","font-size":13.5,"font-weight":600,
       "font-family":MONO}),"V(q) = 0.00");
     svg.appendChild(vlab);
-    svg.appendChild(txt(el("text",{x:R,y:H-21,"text-anchor":"end",fill:"#8a8f96","font-size":11,
-      "font-family":MONO}),"|m(q,T) − m(q,0)| = "+net.toFixed(2)));
     if(C.osc) svg.appendChild(txt(el("text",{x:L,y:H-5,fill:DN,"font-size":11,
       "font-weight":600}),"more oscillations!"));
     cell.appendChild(svg); host.appendChild(cell);
@@ -1630,25 +1627,10 @@ function mountGainLoss(cfg){
   svg.appendChild(txt(el("text",{x:298,y:B+15,"text-anchor":"middle",fill:"#8a8f96",
     "font-size":11,"font-family":MONO}),"final"));
 
-  /* what each mark means. there is no running-peak curve any more: the top
-     of the bar is the best attained so far, so the curve was redundant */
-  [["mean pass@1","solid"],["attained gain (top = best so far)","bar"]]
-  .forEach(function(r,i){
-    var y=22+i*13;
-    if(r[1]==="bar"){
-      svg.appendChild(el("rect",{x:62,y:y-9,width:8,height:4,fill:"#b4402a","fill-opacity":.35}));
-      svg.appendChild(el("rect",{x:62,y:y-5,width:8,height:6,fill:"#2f7a52","fill-opacity":.3}));
-      svg.appendChild(el("rect",{x:62,y:y-9,width:8,height:10,fill:"none",stroke:"#9aa0a6",
-        "stroke-width":1,"stroke-opacity":.7}));
-    } else svg.appendChild(el("line",{x1:58,y1:(y-3.5),x2:73,y2:(y-3.5),stroke:"#9aa0a6",
-      "stroke-width":r[1]==="dash"?1.3:2,"stroke-linecap":"round",
-      "stroke-dasharray":r[1]==="dash"?"4 3":"none"}));
-    svg.appendChild(txt(el("text",{x:79,y:y,fill:"#8a8f96","font-size":10.5}),r[0]));
-  });
-
   /* the two bars in the right-hand gutter: each stands on the step-0 line,
      its full height is the attained gain, split into what is still held
      (green) and what was lost (red) */
+  var gRead=svg.appendChild(el("g",{}));
   var art=ARM.map(function(a,i){
     /* where the best so far is, while the curve is being drawn. It fades out
        once the run is finished, because from then on the top of the parked
@@ -1663,14 +1645,28 @@ function mountGainLoss(cfg){
       "stroke-opacity":0,x1:0,y1:0,x2:0,y2:0}));
     var dot=svg.appendChild(el("circle",{r:3,fill:a.c,cx:X(0),cy:Y(BASE)}));
     var y=B+(i?63:46);
-    var key=svg.appendChild(el("rect",{x:L,y:y-8,width:8,height:8,rx:1.5,fill:a.c}));
-    var rg=svg.appendChild(txt(el("text",{x:L+16,y:y,fill:"#3c4043","font-size":12,
+    var key=gRead.appendChild(el("rect",{x:L,y:y-8,width:8,height:8,rx:1.5,fill:a.c}));
+    var rg=gRead.appendChild(txt(el("text",{x:L+16,y:y,fill:"#3c4043","font-size":12,
       "font-weight":600,"font-family":MONO}),""));
-    var rf=svg.appendChild(txt(el("text",{x:L+88,y:y,fill:"#b4402a","font-size":12,
+    var rf=gRead.appendChild(txt(el("text",{x:L+88,y:y,fill:"#b4402a","font-size":12,
       "font-weight":600,"font-family":MONO}),""));
-    var rn=svg.appendChild(txt(el("text",{x:L+172,y:y,fill:"#2f7a52","font-size":12,
+    var rn=gRead.appendChild(txt(el("text",{x:L+172,y:y,fill:"#2f7a52","font-size":12,
       "font-weight":600,"font-family":MONO}),""));
     return {a:a,peak:peak,cur:cur,conn:conn,dot:dot,key:key,rg:rg,rf:rf,rn:rn};
+  });
+
+  /* once both runs are finished the step-by-step arithmetic has nothing left
+     to count up, so the same two rows are given over to the comparison the
+     section is actually making */
+  var gFin=svg.appendChild(el("g",{opacity:0}));
+  (cfg.final||[]).forEach(function(r,i){
+    var y=B+(i?63:46);
+    gFin.appendChild(txt(el("text",{x:L+16,y:y,fill:"#8a8f96","font-size":12}),r.lab));
+    gFin.appendChild(txt(el("text",{x:L+118,y:y,fill:ARM[0].c,"font-size":12,
+      "font-weight":600,"font-family":MONO}),r.v[0].toFixed(1)));
+    gFin.appendChild(txt(el("text",{x:L+158,y:y,fill:"#8a8f96","font-size":12}),"vs"));
+    gFin.appendChild(txt(el("text",{x:L+182,y:y,fill:ARM[1].c,"font-size":12,
+      "font-weight":600,"font-family":MONO}),r.v[1].toFixed(1)));
   });
 
   var BW=12,GAP=7,GX=283;
@@ -1696,6 +1692,9 @@ function mountGainLoss(cfg){
   var yb=Y(BASE);
 
   function render(u){
+    var done=(u>=1 && cfg.final && cfg.final.length)?1:0;
+    gRead.setAttribute("opacity",1-done);
+    gFin.setAttribute("opacity",done);
     var prog=[seg(u,0,TRACE0),seg(u,PARK0,TRACE1)],
         park=[ease(seg(u,TRACE0,PARK0)),ease(seg(u,TRACE1,1))];
     art.forEach(function(o,i){
@@ -1764,20 +1763,25 @@ mountGainLoss({id:"p-sft",sel:"svg[data-sftd]",base:15.5,
   },
   arms:[{k:"ordered",t:"Ordered SFT",c:"#4c5b8a"},
         {k:"shuffled",t:"Shuffled SFT",c:"#e39a32"}],
-  xticks:[0,500,1000],xlabel:"gradient steps"});
+  xticks:[0,500,1000],xlabel:"gradient steps",
+  final:[{lab:"final pass@1",v:[23.2,26.0]},{lab:"final pass@64",v:[51.9,59.4]}]});
 
 /* the same decomposition for RL, read out of the paper's own curves */
 if(DATA.rl && DATA.rl.length){
   var RLS={};
   DATA.rl[0].panels.forEach(function(q){ RLS[q.title]=q.series; });
-  var RG=RLS["Attained gain (pp)"], RF=RLS["Unrecovered loss (pp)"], R1=RLS["Pass@1 (%)"];
+  var RG=RLS["Attained gain (pp)"], RF=RLS["Unrecovered loss (pp)"], R1=RLS["Pass@1 (%)"],
+      RK=RLS["Pass@128 (%)"];
+  function lastv(a){ return a[a.length-1][1]; }
   if(RG && RF && R1){
     mountGainLoss({id:"p-rl",sel:"svg[data-rld]",base:R1.standard[0][1],
       G:{standard:RG.standard,replay:RG.replay},
       F:{standard:RF.standard,replay:RF.replay},
       arms:[{k:"standard",t:"Standard RL",c:"#123b5d"},
             {k:"replay",t:"Replay",c:"#e66a2c"}],
-      xticks:[0,2000,4000],xlabel:"training step"});
+      xticks:[0,2000,4000],xlabel:"training step",
+      final:[{lab:"final pass@1",v:[lastv(R1.standard),lastv(R1.replay)]}].concat(
+        RK?[{lab:"final pass@128",v:[lastv(RK.standard),lastv(RK.replay)]}]:[])});
   }
 }
 
