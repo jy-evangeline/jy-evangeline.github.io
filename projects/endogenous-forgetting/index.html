@@ -158,13 +158,13 @@ button.ctl.icon svg{display:block}
 #p-rl .cell{display:flex;flex-direction:column}
 #p-rl .cell > .chart + .sub-chart-cap{margin-top:6px}
 #p-rl .cell > .sub-chart-cap{font-size:.72rem}
-#p-rl .cell > .sub-chart-cap.tvcap{font-size:.95rem;margin-top:10px}
+#p-rl .cell > .sub-chart-cap.tvcap{font-size:1.03rem;margin-top:10px}
 #p-rl .cell > .sub-chart-cap.mark{font-weight:600;margin:1px 0 0}
 #p-rl .cell .tvrow,#p-tvsft .cell .tvrow{display:flex;align-items:center;gap:8px;height:20px;
   margin:0 0 6px;font-size:.72rem;color:var(--muted)}
 #p-rl .cell .tvrow input[type=range],#p-tvsft .cell .tvrow input[type=range]{flex:1;min-width:0;margin:0}
 #p-tvsft .cell{display:flex;flex-direction:column}
-#p-tvsft .cell > .sub-chart-cap.tvcap{font-size:.95rem;margin-top:10px;margin-bottom:0}
+#p-tvsft .cell > .sub-chart-cap.tvcap{font-size:1.03rem;margin-top:10px;margin-bottom:0}
 #p-rl .cell > .sub-chart-cap{margin-bottom:0}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .key{width:16px;height:3px;border-radius:2px;flex:none}
@@ -238,7 +238,6 @@ ol.qs ul.ans li::before{content:"";position:absolute;left:-14px;top:.6em;width:6
 #p-exo .cell-sub{margin:0 0 2px}
 svg.chart{display:block;width:100%;height:auto}
 /* the single-setting result figures are shown smaller */
-#p-passk{max-width:860px;margin-left:auto;margin-right:auto}
 #p-rl .cell h4{min-height:0;margin-bottom:6px}
 /* the RL results panel is two columns, split the same way as the three-column ones */
 .grid2.split{gap:18px}
@@ -303,7 +302,6 @@ mjx-container[display="true"]{margin:18px 0!important}
       <a href="#sft">SFT experiment</a>
       <a href="#replay">Replay</a>
       <a href="#results">Reduces forgetting</a>
-      <a href="#sustained">Sustains learning</a>
       <a href="#efficiency">Learning rates</a>
       <a href="#bibtex">Citation</a>
     </div>
@@ -335,10 +333,10 @@ mjx-container[display="true"]{margin:18px 0!important}
 <div class="wrap">
   <section class="section" id="overview" style="border-top:0">
     <div class="callout lead-box">
-      <p><span class="k">TL;DR</span>In on-policy RL, the evolving policy shapes which prompts provide a learning signal and which responses are reinforced. We call it the endogenous curriculum. Does this curriculum help or hinder learning? We find that it can cause models to forget previously acquired capabilities, destabilizing training and causing performance to plateau. We also show that replaying successful trajectories can mitigate this endogenous forgetting.</p>
+      <p><span class="k">TL;DR</span>In on-policy RL, the changing policy influences which prompts provide a learning signal and which responses are reinforced. We call this property the endogenous curriculum. Does this curriculum help or hinder learning? We find that it can cause models to forget previously acquired capabilities, destabilizing training and causing performance to plateau. We provide a simple mitigation strategy: replaying successful trajectories.</p>
     </div>
-    <p>In LLM post-training, RL is typically carried out on a fixed training dataset, with prompts drawn i.i.d. at each optimization step. However, the on-policy nature of RL induces non-stationarity. That is, both the distribution of prompts receiving a training signal and the distribution of responses being reinforced are policy-dependent. This induces an <strong>endogenous curriculum</strong>, skewing the effective training distribution.</p>
-    <p>How does this curriculum affect RL training? In the continual learning literature, a model trained on tasks in sequence suffers <em>catastrophic forgetting</em>: optimization on the current dataset deteriorates the model's capability on preceding tasks (<a href="https://doi.org/10.1016/S0079-7421(08)60536-8">McCloskey &amp; Cohen, 1989</a>; <a href="https://arxiv.org/abs/1802.07569">Parisi et al., 2019</a>). That forgetting is <em>exogenous</em>, a consequence of fitting parameters on a user-specified task sequence. Does the endogenous curriculum have the same harmful effect?</p>
+    <p>In LLM post-training, RL is typically carried out on a fixed training dataset, with prompts drawn i.i.d. at each training step. However, on-policy RL induces non-stationarity. That is, both the distribution of prompts receiving a training signal and the distribution of responses being reinforced are policy-dependent. We call this property the <strong>endogenous curriculum</strong>, as it skews the effective training distribution.</p>
+    <p>How does this curriculum affect RL training? In the continual learning literature, a model trained on tasks in sequence suffers <em>catastrophic forgetting</em>: optimization on the current dataset deteriorates the model's capability on preceding tasks (<a href="https://doi.org/10.1016/S0079-7421(08)60536-8">McCloskey &amp; Cohen, 1989</a>; <a href="https://arxiv.org/abs/1802.07569">Parisi et al., 2019</a>). However, that forgetting is <em>exogenous</em>, as the task sequence is user-defined. Does the endogenous curriculum have the same harmful effect?</p>
   </section>
 </div>
 
@@ -353,11 +351,13 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" id="metrics">
-    <p>To answer this question, we want to track the learning and forgetting dynamics for each sample during RL training. Aggregate final performance metrics conceal how each sample learns and forgets. We decompose the net pass@1 gain into an <em>attained gain</em> and an <em>unrecovered loss</em>, and we define a metric to track how stable the training is, measuring how much a prompt oscillates between being learned and unlearned over training.</p>
-    <p>We observe that the endogenous curriculum can result in two negative consequences:</p>
+    <p>To answer this question, we need to formalize what we even mean by forgetting. Importantly, standard aggregate measures like overall pass@1 mask where the gains come from. For example, a model may largely be retaining (but sharpening) the capabilities of the base model. 
+      As a result, we track the learning and forgetting dynamics for each sample, which enables us to decompose the net pass@1 gain into two parts: an <em>attained gain</em> and an <em>unrecovered loss</em>. 
+      We also track how stable the training is, measuring how much a prompt oscillates between being learned and unlearned.</p>
+    <p>As we will later show, the endogenous curriculum can result in two negative consequences, which we refer to as <em>endogenous forgetting</em>:</p>
     <ul class="clean nomark">
-      <li><strong>(1) Oscillation between learning and forgetting.</strong> The policy may drift slowly from previously mastered prompts, which oscillate between being learned and unlearned, damaging post-training sample efficiency.</li>
-      <li><strong>(2) Unrecovered loss.</strong> More severely, the policy might rapidly move so far away that it is unable to produce rewarding sequences even occasionally. Because recovery would require sampling a correct rollout, which the updated policy cannot, the model does not regain the capability.</li>
+      <li><strong>(1) Oscillation between learning and forgetting.</strong> Some prompts oscillate between being learned and unlearned, which can harm sample efficiency. We want learned capabilities to remain learned. </li>
+      <li><strong>(2) Unrecovered loss.</strong> Some prompts (e.g., those with rare successes) can be near-completely forgotten. Updates to the policy can make it unable to produce rewarding sequences even occasionally. Recovery would require sampling a correct rollout, which the updated policy cannot do.</li>
     </ul>
   </section>
 </div>
@@ -400,14 +400,14 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <p>We refer to both phenomena as <strong>endogenous forgetting</strong>: the erosion of previously acquired capabilities caused by drift that the learning algorithm itself induces on the effective training distribution, even though the underlying dataset is held fixed.</p>
-    <p>The rest of this post takes up two questions in more detail:</p>
+    <p>Both phenomena result in the erosion of previously-acquired capabilities due to the policy's own influence on the effective training distribution, despite training on a fixed, i.i.d. training dataset.</p>
+    <p>In the rest of this post, we investigate two questions in more detail:</p>
     <ol class="qs">
       <li>How does the endogenous curriculum affect RL post-training?
         <p class="tldr">We run an offline SFT experiment on the successful trajectories collected during RL training, comparing the RL-induced order with a shuffled order.</p>
       </li>
       <li>How can we mitigate endogenous forgetting in on-policy training?
-        <p class="tldr">We study successful-trajectory replay as a simple mitigation and find that it reduces forgetting. Sweeping the learning rate, we also find that replay keeps training stable where standard RL collapses.</p>
+        <p class="tldr">We study successful-trajectory replay as a simple mitigation and find that it reduces forgetting. We also find that replay produces more stable training and show settings where replay keeps training stable where standard RL collapses.</p>
       </li>
     </ol>
   </section>
@@ -416,7 +416,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 <div class="wrap">
   <section class="section" id="sft">
     <h2>How does the endogenous curriculum affect RL training?</h2>
-    <p>To isolate the curriculum's effect from the rest of RL optimization, we run an offline SFT experiment. We first collect all trajectories with <em>positive advantage</em> generated throughout RL training. Starting from the same base policy, we train two SFT variants for one epoch, each making a single pass through these data:</p>
+    <p>To isolate the curriculum's effect, we run an offline SFT experiment. We first collect all trajectories with <em>positive advantage</em> generated throughout RL training. Starting from the same base policy, we train two SFT variants for one epoch, each making a single pass through these data:</p>
     <ul class="clean">
       <li><strong>Ordered SFT</strong>, which preserves the endogenous curriculum by presenting trajectories in the order they were generated during RL.</li>
       <li><strong>Shuffled SFT</strong>, which removes the curriculum by randomly permuting the same trajectories before training.</li>
@@ -432,8 +432,11 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <p>Interestingly, Ordered SFT closely tracks the dynamics of RL training, with similar final performance, while Shuffled SFT exhibits different behavior. Specifically, if we look at the dynamics of learning and forgetting, Ordered SFT reaches higher final attained gains but incurs greater unrecovered loss, meaning it forgets more over the course of training than Shuffled SFT.</p>
-    <p>Due to greater unrecovered loss, Ordered SFT achieves lower final pass@1 and shows greater degradation in solution coverage, with lower final pass@64 than Shuffled SFT. Measuring \(V(q)\) defined above during the training, Ordered SFT shows a longer right tail than Shuffled SFT, indicating larger accumulated oscillations in estimated prompt-level success probabilities.</p>
+    <p>Surprisingly, the overall pass@1 and pass@64 of Shuffled SFT is actually higher than that of Ordered SFT. This result suggests that there is indeed something deleterious about the induced curriculum, which is made even more apparent by inspecting the learning and forgetting metrics. 
+      Ordered SFT reaches higher final attained gain but incurs greater unrecovered loss, meaning it forgets more over the course of training than Shuffled SFT.</p>
+    <p>This result means that the lower pass@1 of Ordered SFT is actually due to greater unrecovered loss. And, since large-\(k\) pass@\(k\) is more sensitive to changes on low-success prompts, this suggests greater coverage loss on prompts the model solves only rarely.</p>
+    <p>We now check the oscillatory behavior by plotting the total variation \(V(q)\) defined above. We find that Ordered SFT has larger accumulated oscillations in prompt-level success probabilities, as shown by the longer right tail.
+      Together, these results indicate that the endogenous curriculum indeed results in both forms of endogenous forgetting.</p>
   </section>
 </div>
 
@@ -473,13 +476,16 @@ mjx-container[display="true"]{margin:18px 0!important}
   <section class="section" style="border-top:0">
     <div class="callout">
       <span class="k">Takeaway</span>
-      <p>The endogenous curriculum can drive forgetting even without RL optimization: training on the same rollouts in RL order forgets more than training on them shuffled.</p>
+      <p>The endogenous curriculum drives forgetting! Training on the same rollouts in RL order forgets more than training on them shuffled.</p>
     </div>
   </section>
 
   <section class="section" id="replay-idea" style="border-top:0;padding-top:0">
     <h3>Could experience replay mitigate forgetting?</h3>
-    <p>Shuffled SFT forgets less, but it needs rollouts from future steps, so it cannot be used during online training. It does look a lot like experience replay, which mixes earlier successes back in alongside current rollouts (<a href="https://arxiv.org/abs/1811.11682">Rolnick et al., 2019</a>). We test whether replay mitigates forgetting in Ordered SFT.</p>
+    <p>We've established that Shuffled SFT forgets less, but it has an obvious problem. 
+      It needs rollouts from future steps, so it unfortunately cannot be used during online training. 
+      But all is not lost. Already, it resembles experience replay, which mixes earlier successes back in alongside current rollouts (<a href="https://arxiv.org/abs/1811.11682">Rolnick et al., 2019</a>). 
+      Before we move to the full RL setting, can replay mitigate forgetting in Ordered SFT?</p>
   </section>
 </div>
 
@@ -497,7 +503,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" style="border-top:0">
-    <p>We find that replay in SFT can consistently reduce unrecovered loss, similar to the benefits of Shuffled SFT. Revisiting these examples reinforces previously learned solutions and provides a learning signal to prevent capabilities from being forgotten.</p>
+    <p>Yes! Replay in Ordered SFT consistently reduces unrecovered loss, similar to the benefits of Shuffled SFT. Revisiting these examples reinforces previously learned solutions and provides a learning signal to prevent capabilities from being forgotten.</p>
   </section>
 </div>
 
@@ -519,7 +525,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 <div class="wrap">
   <section class="section" id="replay">
     <h2>How can we mitigate endogenous forgetting in on-policy training?</h2>
-    <p>Building on the findings from our SFT experiments, we now investigate whether successful-trajectory replay can also reduce forgetting and improve generalization in on-policy RL.</p>
+    <p>Building on the findings from our SFT experiments, we now investigate whether replay can also reduce forgetting and improve performance in on-policy RL.</p>
     <h3>Methodology: successful-trajectory replay</h3>
     <p>We store verified successful trajectories in a buffer, and add a token-normalized log-likelihood term on replayed trajectories to the on-policy objective, motivated by self-imitation learning (<a href="https://arxiv.org/abs/1806.05635">Oh et al., 2018</a>). The first term is the current on-policy update objective; the second maintains the likelihood of previously discovered correct trajectories. Importantly this is a supervised maximum-likelihood update rather than an off-policy policy-gradient update, avoiding high-variance, importance-weighted gradients on stale trajectories.</p>
     <details class="math">
@@ -536,7 +542,8 @@ mjx-container[display="true"]{margin:18px 0!important}
 
   <section class="section" data-sub id="results">
     <h2>Replay in RL reduces forgetting</h2>
-    <p>Similar to what we observed in the SFT experiments, unrecovered loss continues to accumulate under standard RL, while replay sharply reduces forgetting and leaves a shorter right tail in \(V(q)\). We provide more results in Figure 5 and Table 2 in the paper.</p>
+    <p>Let's first look at the learning and forgetting metrics. Similar to what we observed in the SFT experiments, unrecovered loss continues to accumulate under standard RL, leading to lower overall pass@1.
+      We also find that standard RL has more severe oscillatory behavior, meaning that standard RL exhibits both forms of endogenous forgetting and replay can help mitigate it. (More results in Figure 5 and Table 2 in the paper.)</p>
   </section>
 </div>
 
@@ -600,26 +607,9 @@ mjx-container[display="true"]{margin:18px 0!important}
   </section>
 
   <section class="section" data-sub id="sustained">
-    <h2>Why does replay sustain learning?</h2>
-    <p>Although attained gains continue to accumulate, pass@1 under standard RL begins to plateau early as growing unrecovered loss increasingly offsets these gains. Replay substantially suppresses this accumulation of forgetting, allowing pass@1 to continue improving while preserving higher solution coverage.</p>
+    <p>Although attained gains continue to accumulate, pass@1 under standard RL begins to plateau early as growing unrecovered loss increasingly offsets these gains. 
+      Since replay substantially suppresses this accumulation of forgetting, pass@1 continues improving while preserving higher solution coverage.</p>
   </section>
-</div>
-
-<div class="wide">
-  <div class="panel" id="p-passk" data-static>
-    <div class="panel-head">
-      <div>
-        <p class="panel-title">Replay improves performance and preserves coverage during prolonged training</p>
-      </div>
-      <div class="ctrls">
-        <span class="legend">
-          <span><i class="key" style="background:var(--standard)"></i>Standard RL</span>
-          <span><i class="key" style="background:var(--replay)"></i>Replay</span>
-        </span>
-      </div>
-    </div>
-    <div class="grid2" data-passk="grid"></div>
-  </div>
 </div>
 
 <div class="wide">
@@ -652,9 +642,12 @@ mjx-container[display="true"]{margin:18px 0!important}
   </section>
 
   <section class="section" data-sub id="efficiency">
-    <h2>How does forgetting interact with learning rates?</h2>
-    <p>As seen <a href="#results">above</a>, training oscillates between learning and forgetting. Intuitively, larger updates may amplify these oscillations, making previously learned solutions too unlikely to sample within the finite sampling budget. Smaller learning rates may stabilize training but also slow learning. We therefore investigate whether replay can support larger learning rates than standard RL, with KL regularization as an additional baseline.</p>
-    <p>We sweep the learning rate from \(6\times10^{-7}\) to \(6\times10^{-6}\). Within each method, runs at larger learning rates accumulate greater unrecovered loss: the larger the update, the more forgetting. With a larger learning rate, standard RL collapses quickly. By applying KL regularization, it constrains both attained gain and unrecovered loss, but does not necessarily yield less forgetting: KL at \(3\times10^{-6}\) attains lower gain and higher unrecovered loss than replay at \(6\times10^{-6}\). By using a larger learning rate, training with replay can reach the performance frontier earlier and ultimately outperform standard RL.</p>
+    <h2>How can we take advantage of the nice properties of replay?</h2>
+    <p>As seen <a href="#results">above</a>, RL training induces substantially more oscillatory behavior between learning and forgetting.
+      But because RL with replay is more stable, we may actually be able to push hyperparameters like the learning rate to lead to faster convergence!
+      We include RL with KL regularization as an additional baseline.</p>
+    <p>Perhaps unsurprisingly, each method has greater unrecovered loss for runs that use larger learning rates. However, with a larger learning rate, standard RL collapses quickly. KL regularization can help prevent this collapse, but applying it constrains both attained gain and unrecovered loss. 
+      Importantly, using a larger learning rate enables training with replay to reach the performance frontier earlier and ultimately outperform standard RL.</p>
   </section>
 </div>
 
@@ -701,7 +694,7 @@ mjx-container[display="true"]{margin:18px 0!important}
         <div class="grid2" data-alt="grid"></div>
       </div>
     </details>
-    <p>Also, we believe that successful-trajectory replay is a simple mitigation, and these findings open several directions for future work: a qualitative understanding of which prompts are most prone to forgetting, more sophisticated replay sampling that targets the prompts most vulnerable to it, other continual-RL methods adapted to post-training as complementary interventions, and validation at larger model scales.</p>
+    <p>Also, we believe that successful-trajectory replay is a simple mitigation, and these findings open several directions for future work.</p>
     <p style="margin-top:30px">📄 More results, on more evaluation settings across different reasoning domains, are in the <a href="https://www.alphaxiv.org/abs/2611.35529" target="_blank" rel="noopener">paper</a>!</p>
   </section>
 
@@ -1100,16 +1093,6 @@ function mountFigure(rootId,panels,key,row){
   };
 }
 
-if(DATA.rl && DATA.rl.length){
-  mountFigure("p-passk",DATA.rl[0].panels.filter(function(p){
-    return p.title.indexOf("Pass@")===0;
-  }).map(function(p,i){
-    var q={}; for(var k in p) q[k]=p[k];
-    q.H=128; if(!i) q.note="Qwen2.5-3B \u00b7 Polaris-53K \u00b7 Math";
-    if(p.title.indexOf("Pass@128")===0 && p.series.standard) q.base=p.series.standard[0][1];
-    return q;
-  }),"passk");
-}
 if(DATA.cryptarithm) mountFigure("p-crypt",DATA.cryptarithm,"crypt");
 
 /* ============================================================
@@ -1860,10 +1843,13 @@ function mountGainLoss(cfg){
     gFin.appendChild(txt(el("text",{x:L+118,y:y,fill:ARM[0].c,"font-size":12,
       "font-weight":600,"font-family":MONO}),r.v[0].toFixed(1)));
     gFin.appendChild(txt(el("text",{x:L+158,y:y,fill:"#8a8f96","font-size":12}),"vs"));
+    var vs=r.v[1].toFixed(1), vw=vs.length*7.22;
+    if(r.note) gFin.appendChild(el("rect",{x:(L+177).toFixed(1),y:(y-9.5).toFixed(1),
+      width:(vw+10).toFixed(1),height:13,rx:3,fill:"none",stroke:ARM[1].c,"stroke-width":1}));
     gFin.appendChild(txt(el("text",{x:L+182,y:y,fill:ARM[1].c,"font-size":12,
-      "font-weight":600,"font-family":MONO}),r.v[1].toFixed(1)));
-    if(r.note) gFin.appendChild(txt(el("text",{x:L+178,y:y+13,"text-anchor":"middle",
-      fill:ARM[1].c,"font-size":10,"font-weight":600}),r.note));
+      "font-weight":600,"font-family":MONO}),vs));
+    if(r.note) gFin.appendChild(txt(el("text",{x:(L+182+vw/2).toFixed(1),y:y+14,"text-anchor":"middle",
+      fill:ARM[1].c,"font-size":10.3,"font-weight":600}),r.note));
   });
 
   var BW=12,GAP=7,GX=283;
@@ -1885,7 +1871,7 @@ function mountGainLoss(cfg){
     var MC=cfg.mark.c||"#b4402a", mbx=GX+cfg.mark.arm*(BW+GAP), mx=mbx+BW/2;
     var mg=svg.appendChild(el("g",{opacity:0}));
     mk={g:mg,x:mx,
-      label:mg.appendChild(txt(el("text",{x:(mbx-6).toFixed(1),y:T+7,"text-anchor":"end",
+      label:mg.appendChild(txt(el("text",{x:(mbx-6+(cfg.mark.dx||0)).toFixed(1),y:T+7,"text-anchor":"end",
         fill:MC,"font-size":10,"font-weight":600}),cfg.mark.text)),
       line:mg.appendChild(el("line",{x1:mx,x2:mx,y1:T+12,y2:T+12,stroke:MC,"stroke-width":1.2})),
       head:mg.appendChild(el("polyline",{fill:"none",stroke:MC,"stroke-width":1.2,
@@ -2009,7 +1995,7 @@ if(DATA.rl && DATA.rl.length){
       arms:[{k:"standard",t:"Standard RL",c:"#123b5d"},
             {k:"replay",t:"Replay",c:"#e66a2c"}],
       xticks:[0,2000,4000],xlabel:"training step",
-      mark:{arm:1,text:"less forgetting",c:"#e66a2c"},
+      mark:{arm:1,text:"less forgetting",c:"#e66a2c",dx:18},
       final:[{lab:"final pass@1",v:[lastv(R1.standard),lastv(R1.replay)]}].concat(
         RK?[{lab:"final pass@128",v:[lastv(RK.standard),lastv(RK.replay)],
              note:"higher coverage"}]:[])});
