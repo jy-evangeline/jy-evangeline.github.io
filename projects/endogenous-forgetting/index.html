@@ -1277,86 +1277,111 @@ var DECOMP_SET=null;
 (function(){
   var root=document.getElementById("p-decomp"); if(!root) return;
   var host=root.querySelector("[data-stab]"); if(!host||QUAL.length<6) return;
-  /* the trace itself is the standard-RL run, so it is drawn in the same blue
-     as every other prompt-level trace on the page; red is kept only for the
-     annotation on the oscillating prompt */
-  var TRACE="#123b5d", DN="#b4402a";
-  var CASES=[
-    {q:QUAL[5],tag:"Learning–forgetting oscillation",
-     note:"Learned and lost repeatedly",osc:true}
+  /* Two real prompts, shown one after the other on the same axes: first one
+     that is only ever learned, whose total variation is about the size of its
+     net change, then one that is learned and lost over and over, whose total
+     variation is many times its net change. The trace stays the same blue as
+     every other prompt-level trace on the page; the colour that distinguishes
+     the two rounds is carried by the metric, which is what differs. */
+  var TRACE="#123b5d", UP="#2f7a52", DN="#b4402a";
+  var RDS=[
+    {q:QUAL[4],tag:"Round 1 \u00b7 Monotonic improvement",note:"Learned once and never lost",c:UP},
+    {q:QUAL[5],tag:"Round 2 \u00b7 Learning\u2013forgetting oscillation",
+     note:"Learned and lost repeatedly",c:DN,osc:true}
   ];
-  var cells=[];
-  CASES.forEach(function(C){
-    var s=C.q.series.standard; if(!s||s.length<3) return;
-    var cell=document.createElement("div"); cell.className="cell trace";
-    var h4=document.createElement("h4");
-    var tg=document.createElement("span"); tg.className="cell-tag"; tg.textContent=C.tag; h4.appendChild(tg);
-    var nt=document.createElement("span"); nt.className="cell-note";
-    nt.textContent=C.note; h4.appendChild(nt);
-    cell.appendChild(h4);
+  var okAll=true;
+  RDS.forEach(function(rd){
+    rd.s=rd.q&&rd.q.series&&rd.q.series.standard;
+    if(!rd.s||rd.s.length<3) okAll=false;
+  });
+  if(!okAll) return;
 
-    var W=320,H=198,L=46,R=312,T=14,B=128;
-    var svg=el("svg",{"class":"chart",viewBox:"0 0 "+W+" "+H,role:"img"});
-    svg.setAttribute("aria-label",C.tag+" — "+C.note);
-    var xs=s.map(function(p){return p[0];});
-    var x0=Math.min.apply(null,xs), x1=Math.max.apply(null,xs);
-    function X(v){ return L+(v-x0)/((x1-x0)||1)*(R-L); }
-    function Y(v){ return B-(v/100)*(B-T); }
-    [0,50,100].forEach(function(v){
-      svg.appendChild(el("line",{x1:L,y1:Y(v),x2:R,y2:Y(v),stroke:"#eef0f2","stroke-width":1}));
-      svg.appendChild(txt(el("text",{x:L-6,y:Y(v)+3.5,"text-anchor":"end",fill:"#8a8f96",
-        "font-size":11,"font-family":MONO}),String(v)));
-    });
-    (C.q.xticks||[]).forEach(function(v){
-      if(v<x0-1||v>x1+1) return;
-      svg.appendChild(el("line",{x1:X(v),y1:B,x2:X(v),y2:B+4,stroke:"#c9ced3","stroke-width":1}));
-      svg.appendChild(txt(el("text",{x:X(v),y:B+15,"text-anchor":"middle",fill:"#8a8f96",
-        "font-size":11,"font-family":MONO}),v>=1000?(v/1000)+"k":String(v)));
-    });
-    svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
-    svg.appendChild(txt(el("text",{x:(L+R)/2,y:B+30,"text-anchor":"middle",fill:"#8a8f96",
-      "font-size":11}),"training step t"));
-    var yl=txt(el("text",{x:L-34,y:(T+B)/2,fill:"#8a8f96","font-size":11,"text-anchor":"middle"}),"pass@1 (%)");
-    yl.setAttribute("transform","rotate(-90 "+(L-34)+" "+((T+B)/2)+")");
-    svg.appendChild(yl);
+  var cell=document.createElement("div"); cell.className="cell trace";
+  var h4=document.createElement("h4");
+  var tg=document.createElement("span"); tg.className="cell-tag"; h4.appendChild(tg);
+  var nt=document.createElement("span"); nt.className="cell-note"; h4.appendChild(nt);
+  cell.appendChild(h4);
 
-    var segs=[],cum=[],run=0,i,d;
+  var W=320,H=198,L=46,RM=312,T=14,B=128;
+  var svg=el("svg",{"class":"chart",viewBox:"0 0 "+W+" "+H,role:"img"});
+  svg.setAttribute("aria-label","Two prompts in turn: one that only improves, whose total "+
+    "variation is about its net change, and one that is learned and lost repeatedly, whose "+
+    "total variation is many times larger.");
+  var x0=1e9,x1=-1e9;
+  RDS.forEach(function(rd){ rd.s.forEach(function(p){
+    if(p[0]<x0) x0=p[0]; if(p[0]>x1) x1=p[0];
+  }); });
+  function X(v){ return L+(v-x0)/((x1-x0)||1)*(RM-L); }
+  function Y(v){ return B-(v/100)*(B-T); }
+  [0,50,100].forEach(function(v){
+    svg.appendChild(el("line",{x1:L,y1:Y(v),x2:RM,y2:Y(v),stroke:"#eef0f2","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:L-6,y:Y(v)+3.5,"text-anchor":"end",fill:"#8a8f96",
+      "font-size":11,"font-family":MONO}),String(v)));
+  });
+  (RDS[1].q.xticks||[]).forEach(function(v){
+    if(v<x0-1||v>x1+1) return;
+    svg.appendChild(el("line",{x1:X(v),y1:B,x2:X(v),y2:B+4,stroke:"#c9ced3","stroke-width":1}));
+    svg.appendChild(txt(el("text",{x:X(v),y:B+15,"text-anchor":"middle",fill:"#8a8f96",
+      "font-size":11,"font-family":MONO}),v>=1000?(v/1000)+"k":String(v)));
+  });
+  svg.appendChild(el("line",{x1:L,y1:B,x2:RM,y2:B,stroke:"#c9ced3","stroke-width":1}));
+  svg.appendChild(txt(el("text",{x:(L+RM)/2,y:B+30,"text-anchor":"middle",fill:"#8a8f96",
+    "font-size":11}),"training step t"));
+  var yl=txt(el("text",{x:L-34,y:(T+B)/2,fill:"#8a8f96","font-size":11,
+    "text-anchor":"middle"}),"pass@1 (%)");
+  yl.setAttribute("transform","rotate(-90 "+(L-34)+" "+((T+B)/2)+")");
+  svg.appendChild(yl);
+
+  RDS.forEach(function(rd){
+    var s=rd.s, segs=[], cum=[], run=0, i, d, ln;
     for(i=1;i<s.length;i++){
       d=s[i][1]-s[i-1][1]; run+=Math.abs(d);
-      var ln=el("line",{x1:X(s[i-1][0]).toFixed(1),y1:Y(s[i-1][1]).toFixed(1),
+      ln=svg.appendChild(el("line",{x1:X(s[i-1][0]).toFixed(1),y1:Y(s[i-1][1]).toFixed(1),
         x2:X(s[i][0]).toFixed(1),y2:Y(s[i][1]).toFixed(1),
-        stroke:TRACE,"stroke-width":1.8,"stroke-linecap":"round",opacity:0});
-      svg.appendChild(ln); segs.push(ln); cum.push(run/100);
+        stroke:TRACE,"stroke-width":1.8,"stroke-linecap":"round",opacity:0}));
+      segs.push(ln); cum.push(run/100);
     }
-    var dot=el("circle",{r:2.8,fill:"#1d1d1f",cx:X(s[0][0]).toFixed(1),cy:Y(s[0][1]).toFixed(1),opacity:0});
-    svg.appendChild(dot);
-    svg.appendChild(el("rect",{x:L-7,y:H-34,width:110,height:18,rx:3,
-      fill:C.osc?DN:TRACE,"fill-opacity":.08,
-      stroke:C.osc?DN:TRACE,"stroke-width":1,"stroke-opacity":.55}));
-    var vlab=txt(el("text",{x:L,y:H-21,fill:"#1d1d1f","font-size":13.5,"font-weight":600,
-      "font-family":MONO}),"V(q) = 0.00");
-    svg.appendChild(vlab);
-    if(C.osc) svg.appendChild(txt(el("text",{x:L,y:H-5,fill:DN,"font-size":11,
-      "font-weight":600}),"more oscillations!"));
-    cell.appendChild(svg); host.appendChild(cell);
-    cells.push({segs:segs,cum:cum,vlab:vlab,dot:dot,s:s,X:X,Y:Y});
+    rd.segs=segs; rd.cum=cum;
   });
-  if(!cells.length) return;
+  var dot=svg.appendChild(el("circle",{r:2.8,fill:"#1d1d1f",opacity:0,
+    cx:X(RDS[0].s[0][0]).toFixed(1),cy:Y(RDS[0].s[0][1]).toFixed(1)}));
+  var badge=svg.appendChild(el("rect",{x:L-7,y:H-34,width:110,height:18,rx:3,
+    "fill-opacity":.08,"stroke-width":1,"stroke-opacity":.55,fill:UP,stroke:UP}));
+  var vlab=svg.appendChild(txt(el("text",{x:L,y:H-21,fill:UP,"font-size":13.5,
+    "font-weight":600,"font-family":MONO}),"V(q) = 0.00"));
+  var cry=svg.appendChild(txt(el("text",{x:L,y:H-5,fill:DN,"font-size":11,
+    "font-weight":600,opacity:0}),"more oscillations!"));
+  cell.appendChild(svg); host.appendChild(cell);
+
+  function seg(u,a,b){ return u<=a?0:(u>=b?1:(u-a)/(b-a)); }
+  var DRAW0=0.40, SWAP=0.50, DRAW1=0.94;
+  var shown=-1;
 
   function setU(u){
     if(DECOMP_SET) DECOMP_SET(u);
-    cells.forEach(function(c){
-      var n=c.segs.length, k=Math.floor(u*n), p;
-      if(k>n) k=n;
-      for(var i=0;i<n;i++) c.segs[i].setAttribute("opacity",i<k?1:0);
-      c.vlab.textContent="V(q) = "+(k?c.cum[k-1]:0).toFixed(2);
-      p=c.s[k]; if(!p) p=c.s[c.s.length-1];
-      c.dot.setAttribute("cx",c.X(p[0]).toFixed(1));
-      c.dot.setAttribute("cy",c.Y(p[1]).toFixed(1));
-      c.dot.setAttribute("opacity",u>0?1:0);
-    });
+    var i=u<SWAP?0:1, rd=RDS[i], up=i?seg(u,SWAP,DRAW1):seg(u,0,DRAW0), j, n, k, p;
+    if(shown!==i){
+      shown=i;
+      tg.textContent=rd.tag; tg.style.color=rd.c;
+      nt.textContent=rd.note;
+      badge.setAttribute("fill",rd.c); badge.setAttribute("stroke",rd.c);
+      vlab.setAttribute("fill",rd.c);
+      RDS.forEach(function(o,m){
+        if(m!==i) o.segs.forEach(function(l){ l.setAttribute("opacity",0); });
+      });
+    }
+    n=rd.segs.length; k=Math.floor(up*n); if(k>n) k=n;
+    for(j=0;j<n;j++) rd.segs[j].setAttribute("opacity",j<k?1:0);
+    vlab.textContent="V(q) = "+(k?rd.cum[k-1]:0).toFixed(2);
+    p=rd.s[k]||rd.s[rd.s.length-1];
+    dot.setAttribute("cx",X(p[0]).toFixed(1));
+    dot.setAttribute("cy",Y(p[1]).toFixed(1));
+    dot.setAttribute("opacity",up>0?1:0);
+    /* the comparison only means anything once the second curve is drawn */
+    cry.setAttribute("opacity",rd.osc?seg(u,0.78,0.90).toFixed(2):0);
   }
-  mountPlayer(root,3000,setU);
+  setU(0);
+  mountPlayer(root,5600,setU);
 })();
 
 /* ============================================================
