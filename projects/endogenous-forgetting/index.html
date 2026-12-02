@@ -2049,7 +2049,7 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
     tips(tipA,A.B,A.T);
 
     /* (2) frontier, with the individual runs behind it */
-    head(BB,"2 ","Best pass@1 so far, and which run holds it");
+    head(BB,"2 ","Best pass@1 across the learning-rate sweep");
     var F=ax(BB,LR.frontier.xticks,[15,18,21,24],0,3000,14.6,25.4,
       "training step t","best pass@1 so far (%)");
     (LR.fruns||[]).forEach(function(r){ drawRun(F,r,t,1.1,.3); });
@@ -2060,7 +2060,7 @@ try{ LR=JSON.parse(document.getElementById("lrdata").textContent); }catch(e){ LR
         r:3,fill:COL[ln.m]}));
       var lr=leader(ln.m,t);
       tipB.push({x:F.X(last[0]),y:F.Y(last[1]),c:COL[ln.m],
-        s:last[1].toFixed(1)+(lr?"  "+lr:"")});
+        s:last[1].toFixed(1)+(lr?"  at "+lr:"")});
     });
     tips(tipB,F.B,F.T);
   };
