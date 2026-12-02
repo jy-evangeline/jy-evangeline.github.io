@@ -183,7 +183,8 @@ button.ctl.icon svg{display:block}
 .grid3.split{gap:18px}
 .grid3.split > .cell + .cell{border-left:1px solid var(--line);padding-left:18px}
 .grid3.split > .cell h4{min-height:3.2em;margin-bottom:6px}
-#p-sft .grid3.split > .cell h4{min-height:0;margin-bottom:6px}
+#p-sft .grid3.split > .cell h4,
+#p-sft .grid2.split > .cell h4{min-height:0;margin-bottom:6px}
 .grid3.split .cell-tag{letter-spacing:.04em;font-size:.645rem;margin-right:6px;white-space:nowrap}
 .grid3.split .cell h4 .cell-sub{font-size:.72rem;white-space:nowrap}
 .cell h4 .cell-note{display:block;font-weight:600;margin-top:2px}
@@ -227,6 +228,8 @@ svg.chart{display:block;width:100%;height:auto}
 #p-rl .cell h4{min-height:0;margin-bottom:6px}
 /* the RL results panel is two columns, split the same way as the three-column ones */
 .grid2.split{gap:18px}
+#p-decomp .grid2.split > .cell h4{min-height:3.2em;margin-bottom:6px}
+#p-decomp .grid2.split .cell h4 .cell-sub{font-size:.72rem;white-space:nowrap}
 .grid2.split > .cell + .cell{border-left:1px solid var(--line);padding-left:18px}
 .grid2.split .cell-tag{letter-spacing:.04em;font-size:.645rem;margin-right:6px;white-space:nowrap}
 @media (max-width:860px){.grid2.split > .cell + .cell{border-left:0;padding-left:0}}
@@ -305,7 +308,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 <div class="wrap">
   <section class="section" id="overview" style="border-top:0">
     <div class="callout lead-box">
-      <p><span class="k">TL;DR</span>In on-policy RL, the evolving policy shapes which prompts provide a learning signal and which responses are reinforced. This creates an endogenous curriculum. Does this curriculum help or hinder learning? We find that it can cause models to forget previously acquired capabilities, destabilizing training and causing performance to plateau. We also show that a simple mitigation, replaying successful trajectories, reduces forgetting and helps sustain further learning.</p>
+      <p><span class="k">TL;DR</span>In on-policy RL, the evolving policy shapes which prompts provide a learning signal and which responses are reinforced. We call it the endogenous curriculum. Does this curriculum help or hinder learning? We find that it can cause models to forget previously acquired capabilities, destabilizing training and causing performance to plateau. We also show that replaying successful trajectories can mitigate this endogenous forgetting.</p>
     </div>
     <p>In language model post-training, RL is typically carried out on a fixed training dataset, with prompts drawn i.i.d. at each optimization step. Even in this benign setting, the on-policy nature of RL induces non-stationarity. That is, both the distribution of prompts receiving a training signal and the distribution of responses being reinforced are policy-dependent. This induces an <strong>endogenous curriculum</strong>, skewing the effective training distribution.</p>
     <p>How does this curriculum affect RL training? In the continual learning literature, a model trained on tasks in sequence suffers <em>catastrophic forgetting</em>: optimization on the current dataset deteriorates the model's capability on preceding tasks (<a href="https://doi.org/10.1016/S0079-7421(08)60536-8">McCloskey &amp; Cohen, 1989</a>; <a href="https://arxiv.org/abs/1802.07569">Parisi et al., 2019</a>). That forgetting is <em>exogenous</em>, a consequence of fitting parameters on a user-specified task sequence. Does the endogenous curriculum have the same harmful effect?</p>
@@ -333,14 +336,13 @@ mjx-container[display="true"]{margin:18px 0!important}
       \[\underbrace{\bar m(t)-\bar m(0)}_{\text{net pass@1 gain}}=\mathcal G^{\mathrm{att}}(t)-\mathcal F^{\mathrm{unrec}}(t)\]
       <p><strong>Measuring stability.</strong> Summing a prompt's absolute checkpoint-to-checkpoint changes gives total variation,</p>
       \[V(q)=\sum\nolimits_{t=1}^{T}\left|m(q,t)-m(q,t-1)\right|.\]
-      <p>For a prompt whose performance changes monotonically, \(V(q)=\left|m(q,T)-m(q,0)\right|\le 1\), so values above one necessarily involve oscillations between learning and forgetting.</p>
     </details>
   </section>
 </div>
 
 <div class="wide">
   <div class="panel" id="p-decomp">
-    <div class="grid3 split" data-stab>
+    <div class="grid2 split" data-stab>
       <div class="cell trace">
         <h4><span class="cell-tag">Decomposition of learning and forgetting</span><span class="cell-note" style="font-weight:400;font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:14px"><span style="display:inline-flex;align-items:center;gap:6px"><i class="key" style="background:var(--faint)"></i>running peak</span><span>net <span data-d="net">0.00</span></span></span></h4>
         <svg class="chart" data-decomp viewBox="0 0 360 202" role="img" aria-label="A prompt's success probability over checkpoints with its running peak, shading attained gain and unrecovered loss"></svg>
@@ -393,7 +395,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 <div class="wrap">
   <section class="section" id="sft">
     <h2>How does the endogenous curriculum affect RL training?</h2>
-    <p>Does this curriculum cause forgetting? To isolate the curriculum's effect from the rest of RL optimization, we run an offline SFT experiment. We first collect all trajectories with <em>positive advantage</em> generated throughout RL training. Starting from the same base policy, we train two SFT variants for one epoch, each making a single pass through these data:</p>
+    <p>To isolate the curriculum's effect from the rest of RL optimization, we run an offline SFT experiment. We first collect all trajectories with <em>positive advantage</em> generated throughout RL training. Starting from the same base policy, we train two SFT variants for one epoch, each making a single pass through these data:</p>
     <ul class="clean">
       <li><strong>Ordered SFT</strong>, which preserves the endogenous curriculum by presenting trajectories in the order they were generated during RL.</li>
       <li><strong>Shuffled SFT</strong>, which removes the curriculum by randomly permuting the same trajectories before training.</li>
@@ -411,7 +413,7 @@ mjx-container[display="true"]{margin:18px 0!important}
   <section class="section" style="border-top:0">
     <p>Interestingly, Ordered SFT closely tracks the dynamics of RL training, with similar final performance, while Shuffled SFT exhibits different behavior. Specifically, if we look at the dynamics of learning and forgetting, Ordered SFT reaches higher final attained gains but incurs greater unrecovered loss, meaning it forgets more over the course of training than Shuffled SFT.</p>
     <p>Due to greater unrecovered loss, Ordered SFT achieves lower final pass@1 and shows greater degradation in solution coverage, with lower final pass@64 than Shuffled SFT. Since large-\(k\) pass@\(k\) is more sensitive to changes on low-success prompts, this suggests greater coverage loss on prompts the model solves only rarely.</p>
-    <p>Measuring the cumulative change in each prompt's success probability with the total variation \(V(q)\) defined above, Ordered SFT shows a longer right tail than Shuffled SFT, indicating larger accumulated oscillations in estimated prompt-level success probabilities. It also yields a smaller fraction of prompts with monotonic improvement.</p>
+    <p>Measuring the cumulative change in each prompt's success probability with the total variation \(V(q)\) defined above, Ordered SFT shows a longer right tail than Shuffled SFT, indicating larger accumulated oscillations in estimated prompt-level success probabilities.</p>
   </section>
 </div>
 
@@ -429,7 +431,7 @@ mjx-container[display="true"]{margin:18px 0!important}
         </span>
       </div>
     </div>
-    <div class="grid3 split" id="p-tvsft">
+    <div class="grid2 split" id="p-tvsft">
       <div class="cell">
         <h4><span class="cell-tag">Attained gain and unrecovered loss</span></h4>
         <svg class="chart" data-sftd viewBox="0 0 330 244" role="img" aria-label="Mean pass@1 for Ordered SFT and then Shuffled SFT, each traced in turn with a bar riding its leading edge whose full height is the attained gain, split into the part still held and the part lost."></svg>
@@ -445,11 +447,6 @@ mjx-container[display="true"]{margin:18px 0!important}
         <p class="sub-chart-cap">share with \(V(q)>\)<span data-tv="cut" class="tt">1.00</span>:
           <b style="color:var(--ordered)" data-tv="std">0%</b> vs
           <b style="color:var(--shuffled)" data-tv="rep">0%</b></p>
-      </div>
-      <div class="cell">
-        <h4><span class="cell-tag">Monotonic improvement</span></h4>
-        <svg class="chart" data-mono viewBox="0 0 330 226" role="img" aria-label="Share of evaluation prompts improving monotonically under Ordered and Shuffled SFT."></svg>
-        <p class="sub-chart-cap">at least one detected improvement and no detected decline</p>
       </div>
     </div>
   </div>
@@ -1283,18 +1280,19 @@ function traceCell(host,spec,opts){
 })();
 
 /* ============================================================
-   Total variation on two real test prompts (Figure 19): one
-   that improves monotonically, one that oscillates. Every
-   checkpoint-to-checkpoint step is drawn and accumulated.
+   Total variation on a real test prompt (Figure 19) that is
+   repeatedly learned and lost. Every checkpoint-to-checkpoint
+   step is drawn and accumulated.
    ============================================================ */
 var DECOMP_SET=null;
 (function(){
   var root=document.getElementById("p-decomp"); if(!root) return;
   var host=root.querySelector("[data-stab]"); if(!host||QUAL.length<6) return;
-  var UP="#2f7a52", DN="#b4402a";
+  /* the trace itself is the standard-RL run, so it is drawn in the same blue
+     as every other prompt-level trace on the page; red is kept only for the
+     annotation on the oscillating prompt */
+  var TRACE="#123b5d", DN="#b4402a";
   var CASES=[
-    {q:QUAL[4],tag:"Monotonic improvement",
-     note:"Learned once and never lost"},
     {q:QUAL[5],tag:"Learning–forgetting oscillation",
      note:"Learned and lost repeatedly",osc:true}
   ];
@@ -1338,15 +1336,15 @@ var DECOMP_SET=null;
       d=s[i][1]-s[i-1][1]; run+=Math.abs(d);
       var ln=el("line",{x1:X(s[i-1][0]).toFixed(1),y1:Y(s[i-1][1]).toFixed(1),
         x2:X(s[i][0]).toFixed(1),y2:Y(s[i][1]).toFixed(1),
-        stroke:UP,"stroke-width":1.8,"stroke-linecap":"round",opacity:0});
+        stroke:TRACE,"stroke-width":1.8,"stroke-linecap":"round",opacity:0});
       svg.appendChild(ln); segs.push(ln); cum.push(run/100);
     }
     var dot=el("circle",{r:2.8,fill:"#1d1d1f",cx:X(s[0][0]).toFixed(1),cy:Y(s[0][1]).toFixed(1),opacity:0});
     svg.appendChild(dot);
     var net=Math.abs(s[s.length-1][1]-s[0][1])/100;
     svg.appendChild(el("rect",{x:L-7,y:H-34,width:110,height:18,rx:3,
-      fill:C.osc?DN:UP,"fill-opacity":.08,
-      stroke:C.osc?DN:UP,"stroke-width":1,"stroke-opacity":.55}));
+      fill:C.osc?DN:TRACE,"fill-opacity":.08,
+      stroke:C.osc?DN:TRACE,"stroke-width":1,"stroke-opacity":.55}));
     var vlab=txt(el("text",{x:L,y:H-21,fill:"#1d1d1f","font-size":13.5,"font-weight":600,
       "font-family":MONO}),"V(q) = 0.00");
     svg.appendChild(vlab);
@@ -2356,57 +2354,8 @@ function mountTV(cfg){
 mountTV({id:"p-tv",data:TV,keys:["standard","replay"],start:1,noIntro:true,
   box:{W:330,H:196,L:52,R:318,T:14,B:146}});
 
-var MONO_SET=null;
-mountTV({id:"p-tvsft",start:1,box:{W:330,H:226,L:52,R:318,T:14,B:170},onModel:function(i){ if(MONO_SET) MONO_SET(i); },cols:["#4c5b8a","#e39a32"],data:[{"model":"Qwen2.5-3B + K&K","xticks":[0.0,2.0,4.0],"yticks":[0.0,0.2,0.4],"series":{"ordered":[[-0.0,0.24051],[0.039,0.2518],[0.078,0.26168],[0.117,0.27015],[0.156,0.27728],[0.195,0.2832],[0.234,0.28812],[0.286,0.29352],[0.364,0.30037],[0.442,0.30746],[0.494,0.31302],[0.546,0.3195],[0.6111,0.32881],[0.7281,0.34728],[0.7931,0.35685],[0.8321,0.36178],[0.8711,0.36587],[0.9101,0.36893],[0.9491,0.37086],[0.9881,0.37156],[1.0271,0.37102],[1.0661,0.36927],[1.1051,0.36636],[1.1441,0.36242],[1.1831,0.35757],[1.2351,0.34996],[1.3001,0.33917],[1.4431,0.31363],[1.5341,0.29804],[1.6122,0.2857],[1.6902,0.27437],[1.7812,0.26221],[1.9112,0.24604],[2.2492,0.20454],[2.5092,0.17221],[2.6262,0.15873],[2.7303,0.14772],[2.8343,0.13765],[2.9513,0.12724],[3.1203,0.11322],[3.3023,0.09891],[3.4323,0.08956],[3.5493,0.08205],[3.6924,0.07386],[3.9134,0.06126],[4.0564,0.05211],[4.3424,0.03338],[4.4464,0.02763],[4.5374,0.02338],[4.6414,0.01945],[4.7455,0.0164],[4.8755,0.01348],[5.1225,0.00902],[5.1875,0.00788],[5.1875,0.00788]],"shuffled":[[-0.0,0.29109],[0.039,0.30671],[0.065,0.31561],[0.091,0.32323],[0.117,0.32957],[0.143,0.33463],[0.169,0.33847],[0.195,0.34116],[0.221,0.34282],[0.247,0.34357],[0.273,0.34356],[0.312,0.3425],[0.377,0.33942],[0.429,0.33731],[0.468,0.33672],[0.494,0.33703],[0.52,0.33799],[0.546,0.33965],[0.5721,0.34203],[0.5981,0.34512],[0.6371,0.351],[0.6761,0.35816],[0.7281,0.36909],[0.8321,0.39166],[0.8711,0.39892],[0.9101,0.40484],[0.9361,0.40788],[0.9621,0.41011],[0.9881,0.41146],[1.0141,0.41192],[1.0401,0.41147],[1.0661,0.41012],[1.0921,0.40789],[1.1181,0.40485],[1.1441,0.40104],[1.1831,0.39407],[1.2221,0.38586],[1.2741,0.37351],[1.3781,0.34678],[1.4561,0.32734],[1.5211,0.31258],[1.5731,0.30194],[1.6382,0.29001],[1.7032,0.2793],[1.8072,0.26355],[1.9372,0.24381],[2.0542,0.22481],[2.1972,0.20149],[2.2622,0.19185],[2.3272,0.18326],[2.3922,0.17586],[2.4572,0.16958],[2.5352,0.16312],[2.7173,0.14858],[2.7823,0.14234],[2.8473,0.13525],[2.9253,0.12572],[3.0423,0.11016],[3.1853,0.09124],[3.2763,0.08014],[3.3803,0.0685],[3.5103,0.05508],[3.6793,0.0386],[3.7964,0.02803],[3.8874,0.02077],[3.9654,0.0155],[4.0304,0.01191],[4.0954,0.00908],[4.1604,0.00701],[4.2384,0.00543],[4.3164,0.00469],[4.4204,0.00464],[4.6414,0.00583],[4.7975,0.00614],[4.9665,0.00555],[5.1875,0.00406],[5.1875,0.00406]]}},{"model":"Qwen2.5-3B + Math","xticks":[0.0,1.0,2.0,3.0,4.0],"yticks":[0.0,0.5,1.0],"series":{"ordered":[[-0.0,0.77752],[0.0233,0.79607],[0.0466,0.80938],[0.0699,0.81735],[0.0816,0.81932],[0.0932,0.81997],[0.1049,0.81932],[0.1165,0.81739],[0.1398,0.80987],[0.1632,0.79776],[0.1865,0.78151],[0.2098,0.76165],[0.2447,0.72632],[0.2797,0.68611],[0.3496,0.59872],[0.4195,0.51272],[0.4662,0.46061],[0.5128,0.41439],[0.5477,0.38393],[0.5827,0.35712],[0.6177,0.33383],[0.6526,0.31388],[0.6876,0.29704],[0.7226,0.28306],[0.7575,0.27168],[0.7925,0.26264],[0.8274,0.25571],[0.8741,0.24928],[0.9207,0.24553],[0.9789,0.24365],[1.0605,0.24409],[1.1887,0.24521],[1.2586,0.2431],[1.3169,0.23897],[1.3752,0.23256],[1.4451,0.22213],[1.5267,0.20732],[1.7132,0.17245],[1.7947,0.15999],[1.888,0.14828],[2.0395,0.13227],[2.2376,0.1108],[2.5406,0.07668],[2.6455,0.06826],[2.762,0.06155],[2.9485,0.05105],[3.065,0.04174],[3.3564,0.0169],[3.4613,0.01127],[3.5778,0.00755],[3.7293,0.00544],[4.5568,0.00061],[4.65,0.00029],[4.65,0.00029]],"shuffled":[[-0.0,1.09126],[0.0233,1.12966],[0.035,1.14339],[0.0466,1.15338],[0.0583,1.1596],[0.0699,1.16206],[0.0816,1.16084],[0.0932,1.15604],[0.1049,1.1478],[0.1165,1.13631],[0.1282,1.12178],[0.1515,1.08458],[0.1748,1.03835],[0.2098,0.95719],[0.3263,0.67033],[0.3613,0.59861],[0.3962,0.53753],[0.4195,0.50276],[0.4429,0.47252],[0.4662,0.44647],[0.4895,0.42422],[0.5128,0.40537],[0.5361,0.38951],[0.5594,0.37626],[0.5827,0.36526],[0.6177,0.35229],[0.6526,0.34276],[0.6876,0.33586],[0.7342,0.32968],[0.7808,0.32592],[0.8391,0.32353],[0.909,0.32309],[1.0955,0.32407],[1.1305,0.32122],[1.1654,0.31628],[1.2004,0.30901],[1.2353,0.29933],[1.2703,0.28739],[1.3169,0.26854],[1.3752,0.24185],[1.5034,0.18211],[1.5617,0.15833],[1.6199,0.13754],[1.6782,0.11935],[1.7598,0.09694],[1.853,0.07416],[1.9229,0.05926],[1.9812,0.04888],[2.0395,0.04068],[2.1094,0.03343],[2.2026,0.02646],[2.3425,0.0184],[2.4357,0.0154],[2.5406,0.01488],[2.6805,0.01433],[2.7853,0.01104],[3.0184,0.00217],[3.1466,0.00045],[3.4147,0.0],[4.3703,0.00106],[4.65,0.00379],[4.65,0.00379]]}},{"model":"Llama-3.2-3B + Code","xticks":[0.0,1.0,2.0],"yticks":[0.0,0.5],"series":{"ordered":[[-0.0,0.25714],[0.0499,0.29164],[0.1069,0.32861],[0.2209,0.40154],[0.2708,0.43637],[0.3207,0.47385],[0.392,0.53046],[0.4561,0.58073],[0.4989,0.61142],[0.5345,0.63405],[0.563,0.64968],[0.5916,0.66275],[0.6129,0.67071],[0.6343,0.67698],[0.6557,0.6815],[0.6771,0.6842],[0.6985,0.68504],[0.7198,0.68403],[0.7412,0.68117],[0.7626,0.6765],[0.784,0.67008],[0.8054,0.66199],[0.8339,0.6488],[0.8624,0.63316],[0.898,0.61079],[0.9408,0.58093],[1.0976,0.46758],[1.1403,0.44094],[1.176,0.42102],[1.2116,0.40315],[1.2544,0.3842],[1.2971,0.36755],[1.347,0.35035],[1.4041,0.33277],[1.4682,0.31489],[1.5323,0.29895],[1.5894,0.28685],[1.6393,0.27824],[1.6891,0.27162],[1.7462,0.26608],[1.8673,0.25509],[1.9101,0.24865],[1.9457,0.24133],[1.9814,0.23195],[2.017,0.22045],[2.0526,0.20699],[2.0954,0.18875],[2.1667,0.15571],[2.2308,0.12661],[2.2736,0.10915],[2.3163,0.09398],[2.352,0.08327],[2.3876,0.07431],[2.4304,0.0657],[2.4731,0.05904],[2.523,0.05307],[2.6014,0.04591],[2.8152,0.02736],[2.8437,0.0247],[2.8437,0.0247]],"shuffled":[[-0.0,0.31174],[0.0214,0.33053],[0.0428,0.34675],[0.0641,0.36039],[0.0855,0.37169],[0.1069,0.38102],[0.1354,0.39135],[0.1996,0.41359],[0.2209,0.42309],[0.2423,0.4346],[0.2637,0.4485],[0.2851,0.46507],[0.3065,0.4844],[0.3278,0.50646],[0.3564,0.53977],[0.3849,0.57686],[0.4205,0.62694],[0.5132,0.75979],[0.5417,0.79659],[0.5702,0.82957],[0.5916,0.85127],[0.6129,0.87002],[0.6343,0.88553],[0.6486,0.89395],[0.6628,0.90076],[0.6771,0.9059],[0.6913,0.90932],[0.7056,0.91097],[0.7198,0.91082],[0.7341,0.90886],[0.7484,0.90506],[0.7626,0.89945],[0.7769,0.89205],[0.7911,0.88291],[0.8125,0.86608],[0.8339,0.84581],[0.8553,0.82252],[0.8838,0.78772],[0.9194,0.74025],[0.9978,0.63425],[1.0334,0.59082],[1.0619,0.55959],[1.0905,0.53165],[1.119,0.50678],[1.1475,0.48454],[1.1831,0.45959],[1.2259,0.43234],[1.3043,0.38541],[1.4326,0.30817],[1.5395,0.24383],[1.5894,0.21599],[1.6393,0.19054],[1.6891,0.16745],[1.7533,0.14024],[1.8388,0.10612],[1.903,0.08233],[1.9528,0.06593],[1.9956,0.05392],[2.0384,0.044],[2.0811,0.03609],[2.1239,0.02996],[2.1738,0.02465],[2.2308,0.02056],[2.295,0.01796],[2.3805,0.01663],[2.4945,0.0148],[2.58,0.01128],[2.7653,0.00263],[2.8437,0.00096],[2.8437,0.00096]]}}],keys:["ordered","shuffled"],
+mountTV({id:"p-tvsft",start:1,box:{W:330,H:226,L:52,R:318,T:14,B:170},cols:["#4c5b8a","#e39a32"],data:[{"model":"Qwen2.5-3B + K&K","xticks":[0.0,2.0,4.0],"yticks":[0.0,0.2,0.4],"series":{"ordered":[[-0.0,0.24051],[0.039,0.2518],[0.078,0.26168],[0.117,0.27015],[0.156,0.27728],[0.195,0.2832],[0.234,0.28812],[0.286,0.29352],[0.364,0.30037],[0.442,0.30746],[0.494,0.31302],[0.546,0.3195],[0.6111,0.32881],[0.7281,0.34728],[0.7931,0.35685],[0.8321,0.36178],[0.8711,0.36587],[0.9101,0.36893],[0.9491,0.37086],[0.9881,0.37156],[1.0271,0.37102],[1.0661,0.36927],[1.1051,0.36636],[1.1441,0.36242],[1.1831,0.35757],[1.2351,0.34996],[1.3001,0.33917],[1.4431,0.31363],[1.5341,0.29804],[1.6122,0.2857],[1.6902,0.27437],[1.7812,0.26221],[1.9112,0.24604],[2.2492,0.20454],[2.5092,0.17221],[2.6262,0.15873],[2.7303,0.14772],[2.8343,0.13765],[2.9513,0.12724],[3.1203,0.11322],[3.3023,0.09891],[3.4323,0.08956],[3.5493,0.08205],[3.6924,0.07386],[3.9134,0.06126],[4.0564,0.05211],[4.3424,0.03338],[4.4464,0.02763],[4.5374,0.02338],[4.6414,0.01945],[4.7455,0.0164],[4.8755,0.01348],[5.1225,0.00902],[5.1875,0.00788],[5.1875,0.00788]],"shuffled":[[-0.0,0.29109],[0.039,0.30671],[0.065,0.31561],[0.091,0.32323],[0.117,0.32957],[0.143,0.33463],[0.169,0.33847],[0.195,0.34116],[0.221,0.34282],[0.247,0.34357],[0.273,0.34356],[0.312,0.3425],[0.377,0.33942],[0.429,0.33731],[0.468,0.33672],[0.494,0.33703],[0.52,0.33799],[0.546,0.33965],[0.5721,0.34203],[0.5981,0.34512],[0.6371,0.351],[0.6761,0.35816],[0.7281,0.36909],[0.8321,0.39166],[0.8711,0.39892],[0.9101,0.40484],[0.9361,0.40788],[0.9621,0.41011],[0.9881,0.41146],[1.0141,0.41192],[1.0401,0.41147],[1.0661,0.41012],[1.0921,0.40789],[1.1181,0.40485],[1.1441,0.40104],[1.1831,0.39407],[1.2221,0.38586],[1.2741,0.37351],[1.3781,0.34678],[1.4561,0.32734],[1.5211,0.31258],[1.5731,0.30194],[1.6382,0.29001],[1.7032,0.2793],[1.8072,0.26355],[1.9372,0.24381],[2.0542,0.22481],[2.1972,0.20149],[2.2622,0.19185],[2.3272,0.18326],[2.3922,0.17586],[2.4572,0.16958],[2.5352,0.16312],[2.7173,0.14858],[2.7823,0.14234],[2.8473,0.13525],[2.9253,0.12572],[3.0423,0.11016],[3.1853,0.09124],[3.2763,0.08014],[3.3803,0.0685],[3.5103,0.05508],[3.6793,0.0386],[3.7964,0.02803],[3.8874,0.02077],[3.9654,0.0155],[4.0304,0.01191],[4.0954,0.00908],[4.1604,0.00701],[4.2384,0.00543],[4.3164,0.00469],[4.4204,0.00464],[4.6414,0.00583],[4.7975,0.00614],[4.9665,0.00555],[5.1875,0.00406],[5.1875,0.00406]]}},{"model":"Qwen2.5-3B + Math","xticks":[0.0,1.0,2.0,3.0,4.0],"yticks":[0.0,0.5,1.0],"series":{"ordered":[[-0.0,0.77752],[0.0233,0.79607],[0.0466,0.80938],[0.0699,0.81735],[0.0816,0.81932],[0.0932,0.81997],[0.1049,0.81932],[0.1165,0.81739],[0.1398,0.80987],[0.1632,0.79776],[0.1865,0.78151],[0.2098,0.76165],[0.2447,0.72632],[0.2797,0.68611],[0.3496,0.59872],[0.4195,0.51272],[0.4662,0.46061],[0.5128,0.41439],[0.5477,0.38393],[0.5827,0.35712],[0.6177,0.33383],[0.6526,0.31388],[0.6876,0.29704],[0.7226,0.28306],[0.7575,0.27168],[0.7925,0.26264],[0.8274,0.25571],[0.8741,0.24928],[0.9207,0.24553],[0.9789,0.24365],[1.0605,0.24409],[1.1887,0.24521],[1.2586,0.2431],[1.3169,0.23897],[1.3752,0.23256],[1.4451,0.22213],[1.5267,0.20732],[1.7132,0.17245],[1.7947,0.15999],[1.888,0.14828],[2.0395,0.13227],[2.2376,0.1108],[2.5406,0.07668],[2.6455,0.06826],[2.762,0.06155],[2.9485,0.05105],[3.065,0.04174],[3.3564,0.0169],[3.4613,0.01127],[3.5778,0.00755],[3.7293,0.00544],[4.5568,0.00061],[4.65,0.00029],[4.65,0.00029]],"shuffled":[[-0.0,1.09126],[0.0233,1.12966],[0.035,1.14339],[0.0466,1.15338],[0.0583,1.1596],[0.0699,1.16206],[0.0816,1.16084],[0.0932,1.15604],[0.1049,1.1478],[0.1165,1.13631],[0.1282,1.12178],[0.1515,1.08458],[0.1748,1.03835],[0.2098,0.95719],[0.3263,0.67033],[0.3613,0.59861],[0.3962,0.53753],[0.4195,0.50276],[0.4429,0.47252],[0.4662,0.44647],[0.4895,0.42422],[0.5128,0.40537],[0.5361,0.38951],[0.5594,0.37626],[0.5827,0.36526],[0.6177,0.35229],[0.6526,0.34276],[0.6876,0.33586],[0.7342,0.32968],[0.7808,0.32592],[0.8391,0.32353],[0.909,0.32309],[1.0955,0.32407],[1.1305,0.32122],[1.1654,0.31628],[1.2004,0.30901],[1.2353,0.29933],[1.2703,0.28739],[1.3169,0.26854],[1.3752,0.24185],[1.5034,0.18211],[1.5617,0.15833],[1.6199,0.13754],[1.6782,0.11935],[1.7598,0.09694],[1.853,0.07416],[1.9229,0.05926],[1.9812,0.04888],[2.0395,0.04068],[2.1094,0.03343],[2.2026,0.02646],[2.3425,0.0184],[2.4357,0.0154],[2.5406,0.01488],[2.6805,0.01433],[2.7853,0.01104],[3.0184,0.00217],[3.1466,0.00045],[3.4147,0.0],[4.3703,0.00106],[4.65,0.00379],[4.65,0.00379]]}},{"model":"Llama-3.2-3B + Code","xticks":[0.0,1.0,2.0],"yticks":[0.0,0.5],"series":{"ordered":[[-0.0,0.25714],[0.0499,0.29164],[0.1069,0.32861],[0.2209,0.40154],[0.2708,0.43637],[0.3207,0.47385],[0.392,0.53046],[0.4561,0.58073],[0.4989,0.61142],[0.5345,0.63405],[0.563,0.64968],[0.5916,0.66275],[0.6129,0.67071],[0.6343,0.67698],[0.6557,0.6815],[0.6771,0.6842],[0.6985,0.68504],[0.7198,0.68403],[0.7412,0.68117],[0.7626,0.6765],[0.784,0.67008],[0.8054,0.66199],[0.8339,0.6488],[0.8624,0.63316],[0.898,0.61079],[0.9408,0.58093],[1.0976,0.46758],[1.1403,0.44094],[1.176,0.42102],[1.2116,0.40315],[1.2544,0.3842],[1.2971,0.36755],[1.347,0.35035],[1.4041,0.33277],[1.4682,0.31489],[1.5323,0.29895],[1.5894,0.28685],[1.6393,0.27824],[1.6891,0.27162],[1.7462,0.26608],[1.8673,0.25509],[1.9101,0.24865],[1.9457,0.24133],[1.9814,0.23195],[2.017,0.22045],[2.0526,0.20699],[2.0954,0.18875],[2.1667,0.15571],[2.2308,0.12661],[2.2736,0.10915],[2.3163,0.09398],[2.352,0.08327],[2.3876,0.07431],[2.4304,0.0657],[2.4731,0.05904],[2.523,0.05307],[2.6014,0.04591],[2.8152,0.02736],[2.8437,0.0247],[2.8437,0.0247]],"shuffled":[[-0.0,0.31174],[0.0214,0.33053],[0.0428,0.34675],[0.0641,0.36039],[0.0855,0.37169],[0.1069,0.38102],[0.1354,0.39135],[0.1996,0.41359],[0.2209,0.42309],[0.2423,0.4346],[0.2637,0.4485],[0.2851,0.46507],[0.3065,0.4844],[0.3278,0.50646],[0.3564,0.53977],[0.3849,0.57686],[0.4205,0.62694],[0.5132,0.75979],[0.5417,0.79659],[0.5702,0.82957],[0.5916,0.85127],[0.6129,0.87002],[0.6343,0.88553],[0.6486,0.89395],[0.6628,0.90076],[0.6771,0.9059],[0.6913,0.90932],[0.7056,0.91097],[0.7198,0.91082],[0.7341,0.90886],[0.7484,0.90506],[0.7626,0.89945],[0.7769,0.89205],[0.7911,0.88291],[0.8125,0.86608],[0.8339,0.84581],[0.8553,0.82252],[0.8838,0.78772],[0.9194,0.74025],[0.9978,0.63425],[1.0334,0.59082],[1.0619,0.55959],[1.0905,0.53165],[1.119,0.50678],[1.1475,0.48454],[1.1831,0.45959],[1.2259,0.43234],[1.3043,0.38541],[1.4326,0.30817],[1.5395,0.24383],[1.5894,0.21599],[1.6393,0.19054],[1.6891,0.16745],[1.7533,0.14024],[1.8388,0.10612],[1.903,0.08233],[1.9528,0.06593],[1.9956,0.05392],[2.0384,0.044],[2.0811,0.03609],[2.1239,0.02996],[2.1738,0.02465],[2.2308,0.02056],[2.295,0.01796],[2.3805,0.01663],[2.4945,0.0148],[2.58,0.01128],[2.7653,0.00263],[2.8437,0.00096],[2.8437,0.00096]]}}],keys:["ordered","shuffled"],
   models:["Qwen2.5-3B \u00b7 KK","Qwen2.5-3B \u00b7 Math","Llama3.2-3B-Instruct \u00b7 Coding"],from:300});
-
-/* ============================================================
-   The second half of the same claim (Table 1): the share of
-   evaluation prompts that only ever improved.
-   ============================================================ */
-(function(){
-  var root=document.getElementById("p-tvsft"); if(!root) return;
-  var svg=root.querySelector("svg[data-mono]"); if(!svg) return;
-  /* Table 1, matched to the three settings the oscillation panel shows */
-  var D=[
-    {label:"Qwen2.5-3B \u00b7 KK",            v:[27.0,27.4]},
-    {label:"Qwen2.5-3B \u00b7 Math",          v:[8.3,17.5]},
-    {label:"Llama3.2-3B-I \u00b7 Coding",     v:[30.7,46.6]}
-  ];
-  var COL=["#4c5b8a","#e39a32"], NAME=["Ordered SFT","Shuffled SFT"];
-  var L=58,R=312,T=14,B=156,MAX=60;
-  function Y(v){ return B-(v/MAX)*(B-T); }
-  var g=el("g",{}); svg.appendChild(g);
-
-  function draw(i){
-    var d=D[i]||D[0];
-    while(g.firstChild) g.removeChild(g.firstChild);
-    /* scale to the setting on show, so the panel is not mostly empty headroom */
-    MAX=Math.max(20,Math.ceil(Math.max(d.v[0],d.v[1])*1.25/10)*10);
-    [0,MAX/2,MAX].forEach(function(v){
-      g.appendChild(el("line",{x1:L,y1:Y(v),x2:R,y2:Y(v),stroke:"#eef0f2","stroke-width":1}));
-      g.appendChild(txt(el("text",{x:L-8,y:Y(v)+4,"text-anchor":"end",fill:"#8a8f96",
-        "font-size":12,"font-family":MONO}),String(v)));
-    });
-    var cx=(L+R)/2, bw=70, gap=24;
-    [0,1].forEach(function(k){
-      var x=cx+(k?gap/2:-(bw+gap/2)), top=d.v[k];
-      g.appendChild(el("rect",{x:x.toFixed(1),y:Y(top).toFixed(1),width:bw,
-        height:(B-Y(top)).toFixed(1),rx:2,fill:COL[k]}));
-      g.appendChild(txt(el("text",{x:(x+bw/2).toFixed(1),y:(Y(top)-7).toFixed(1),"text-anchor":"middle",
-        fill:"#5f6368","font-size":13,"font-family":MONO}),top.toFixed(1)+"%"));
-      g.appendChild(txt(el("text",{x:(x+bw/2).toFixed(1),y:B+18,"text-anchor":"middle",
-        fill:"#3c4043","font-size":12}),NAME[k]));
-    });
-    g.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
-    g.appendChild(txt(el("text",{x:18,y:(T+B)/2,"text-anchor":"middle",fill:"#5f6368","font-size":13,
-      transform:"rotate(-90 18 "+((T+B)/2)+")"}),"% of prompts"));
-  }
-  MONO_SET=draw;
-  draw(0);
-
-})();
-
 
 /* ---- floating contents, built from the headings themselves ---- */
 (function(){
