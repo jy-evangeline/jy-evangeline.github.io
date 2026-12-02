@@ -681,11 +681,11 @@ mjx-container[display="true"]{margin:18px 0!important}
   <section class="section">
     <h2>More discussions</h2>
     <details class="math more">
-      <summary>Are there alternative methods?</summary>
+      <summary>Are there other methods to mitigate endogenous forgetting?</summary>
       <p>We also examine whether other approaches can mitigate endogenous forgetting, and how their mechanisms complement or differ from successful-trajectory replay. For example, reference-policy KL regularization uses reverse KL to constrain the policy toward a reference policy, typically the base model, and therefore only preserves behaviors already represented by that model. Another alternative is to improve the estimation of the advantage baseline: a history-based baseline that estimates the expected reward from a window of past observations for each prompt can reduce the zero-advantage updates caused by sampling an all-correct or all-incorrect group under a small rollout budget. However, changing the baseline does not explicitly protect previously successful rollouts. <span class="fig-src">(Paper, Section 4.5)</span></p>
     </details>
     <p>Also, we believe that successful-trajectory replay is a simple mitigation, and these findings open several directions for future work: a qualitative understanding of which prompts are most prone to forgetting, more sophisticated replay sampling that targets the prompts most vulnerable to it, other continual-RL methods adapted to post-training as complementary interventions, and validation at larger model scales.</p>
-    <p>More results, on more evaluation settings across different reasoning domains, are in the <a href="https://www.alphaxiv.org/abs/2611.35529" target="_blank" rel="noopener">paper</a>.</p>
+    <p>📄 More results, on more evaluation settings across different reasoning domains, are in the <a href="https://www.alphaxiv.org/abs/2611.35529" target="_blank" rel="noopener">paper</a>!</p>
   </section>
 
   <section class="section" id="bibtex">
