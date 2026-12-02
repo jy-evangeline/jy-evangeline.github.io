@@ -323,7 +323,7 @@ mjx-container[display="true"]{margin:18px 0!important}
 
 <div class="wrap">
   <section class="section" id="metrics">
-    <p>To answer this question, we want to track the learning and forgetting dynamics for each sample. Aggregate final performance metrics conceal the learning dynamics. We decompose the net pass@1 gain into an <em>attained gain</em>, the increase from initial to best performance up to \(t\), and an <em>unrecovered loss</em>, the gap between the best attained so far and current performance. Also, we define a metric to track how stable the training is: summing a prompt's absolute checkpoint-to-checkpoint changes gives its total variation \(V(q)\), and a prompt whose performance changes monotonically has \(V(q)\le 1\), so values above one necessarily involve oscillations between learning and forgetting.</p>
+    <p>To answer this question, we want to track the learning and forgetting dynamics for each sample. Aggregate final performance metrics conceal the learning dynamics. We decompose the net pass@1 gain into an <em>attained gain</em>, the increase from initial to best performance up to \(t\), and an <em>unrecovered loss</em>, the gap between the best attained so far and current performance. Also, we define a metric to track how stable the training is, measuring how much a prompt oscillates between being learned and unlearned over training. We visualize both below.</p>
     <details class="math">
       <summary>Show the definitions</summary>
       <p><strong>Decomposing learning and forgetting.</strong> Let \(m(q,t)\) be the pass@1 on prompt \(q\) at checkpoint \(t\), and \(m^\star(q,t)=\max_{\tau\le t} m(q,\tau)\) the best attained so far:</p>
