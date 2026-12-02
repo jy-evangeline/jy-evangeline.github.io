@@ -1840,16 +1840,22 @@ function mountGainLoss(cfg){
   (cfg.final||[]).forEach(function(r,i){
     var y=B+(i?63:46);
     gFin.appendChild(txt(el("text",{x:L+16,y:y,fill:"#8a8f96","font-size":12}),r.lab));
+    var V0=r.v[0].toFixed(1), V1=r.v[1].toFixed(1);
     gFin.appendChild(txt(el("text",{x:L+118,y:y,fill:ARM[0].c,"font-size":12,
-      "font-weight":600,"font-family":MONO}),r.v[0].toFixed(1)));
+      "font-weight":600,"font-family":MONO}),V0));
     gFin.appendChild(txt(el("text",{x:L+158,y:y,fill:"#8a8f96","font-size":12}),"vs"));
-    var vs=r.v[1].toFixed(1), vw=vs.length*7.22;
-    if(r.note) gFin.appendChild(el("rect",{x:(L+177).toFixed(1),y:(y-9.5).toFixed(1),
-      width:(vw+10).toFixed(1),height:13,rx:3,fill:"none",stroke:ARM[1].c,"stroke-width":1}));
     gFin.appendChild(txt(el("text",{x:L+182,y:y,fill:ARM[1].c,"font-size":12,
-      "font-weight":600,"font-family":MONO}),vs));
-    if(r.note) gFin.appendChild(txt(el("text",{x:(L+182+vw/2).toFixed(1),y:y+14,"text-anchor":"middle",
-      fill:ARM[1].c,"font-size":10.3,"font-weight":600}),r.note));
+      "font-weight":600,"font-family":MONO}),V1));
+    /* the note boxes whichever arm it is about, the same way the V(q) share
+       on the other cell boxes the arm that oscillates more */
+    if(r.note){
+      var na=r.noteArm==null?1:r.noteArm,
+          nv=na?V1:V0, nx=na?L+182:L+118, nw=nv.length*7.22;
+      gFin.appendChild(el("rect",{x:(nx-5).toFixed(1),y:(y-9.5).toFixed(1),
+        width:(nw+10).toFixed(1),height:13,rx:3,fill:"none",stroke:ARM[na].c,"stroke-width":1}));
+      gFin.appendChild(txt(el("text",{x:(nx+nw/2).toFixed(1),y:y+14,"text-anchor":"middle",
+        fill:ARM[na].c,"font-size":10.3,"font-weight":600}),r.note));
+    }
   });
 
   var BW=12,GAP=7,GX=283;
@@ -1979,7 +1985,7 @@ mountGainLoss({id:"p-sft",sel:"svg[data-sftd]",base:15.5,
   xticks:[0,500,1000],xlabel:"gradient steps",
   mark:{arm:0,text:"more forgetting!",c:"#b4402a"},
   final:[{lab:"final pass@1",v:[23.2,26.0]},
-         {lab:"final pass@64",v:[51.9,59.4],note:"higher coverage"}]});
+         {lab:"final pass@64",v:[51.9,59.4],note:"lower coverage!",noteArm:0}]});
 
 /* the same decomposition for RL, read out of the paper's own curves */
 if(DATA.rl && DATA.rl.length){
@@ -1998,7 +2004,7 @@ if(DATA.rl && DATA.rl.length){
       mark:{arm:1,text:"less forgetting",c:"#e66a2c",dx:18},
       final:[{lab:"final pass@1",v:[lastv(R1.standard),lastv(R1.replay)]}].concat(
         RK?[{lab:"final pass@128",v:[lastv(RK.standard),lastv(RK.replay)],
-             note:"higher coverage"}]:[])});
+             note:"higher coverage!"}]:[])});
   }
 }
 
