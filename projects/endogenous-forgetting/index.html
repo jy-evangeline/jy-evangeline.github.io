@@ -456,6 +456,8 @@ mjx-container[display="true"]{margin:18px 0!important}
 </div>
 
 <div class="wide">
+  <details class="math more">
+    <summary>Forgetting at the level of the training rollouts</summary>
   <div class="panel" id="p-oldnew">
     <div class="panel-head">
       <div>
@@ -469,6 +471,7 @@ mjx-container[display="true"]{margin:18px 0!important}
     </div>
     <div class="grid2" data-oldnew></div>
   </div>
+  </details>
 </div>
 
 <div class="wrap">
@@ -553,13 +556,10 @@ mjx-container[display="true"]{margin:18px 0!important}
   </div>
 </div>
 
-<div class="wrap">
-  <section class="section" style="border-top:0;padding-top:0">
-    <p>The same dynamics are visible on individual prompts. Under standard RL a prompt can be solved reliably and then lost, learned during RL and then lost again, or repeatedly lost and recovered; with replay the same prompts stay solved, and in some cases are learned earlier.</p>
-  </section>
-</div>
-
 <div class="wide">
+  <details class="math more">
+    <summary>Individual prompt examples</summary>
+    <p>The same dynamics are visible on individual prompts. Under standard RL a prompt can be solved reliably and then lost, learned during RL and then lost again, or repeatedly lost and recovered; with replay the same prompts stay solved, and in some cases are learned earlier.</p>
   <div class="panel" id="p-qual">
     <div class="panel-head">
       <div>
@@ -573,6 +573,7 @@ mjx-container[display="true"]{margin:18px 0!important}
     </div>
     <div class="grid3" data-qual></div>
   </div>
+  </details>
 </div>
 
 <div class="wrap">
@@ -637,9 +638,8 @@ mjx-container[display="true"]{margin:18px 0!important}
 
   <section class="section" data-sub id="efficiency">
     <h2>How does forgetting interact with hyperparameters?</h2>
-    <p>As observed <a href="#results">above</a>, training oscillates between learning and forgetting. Intuitively, larger updates may amplify these oscillations, making previously learned solutions too unlikely to sample within the finite sampling budget. Smaller learning rates may stabilize training but also slow learning. We therefore investigate whether replay can support larger learning rates than standard RL, with KL regularization as an additional baseline.</p>
-    <p>We sweep the learning rate from \(6\times10^{-7}\) to \(6\times10^{-6}\). Standard RL collapses at learning rates of \(3\times10^{-6}\) and above. KL regularization does not consistently prevent collapse, whereas replay remains stable and continues improving. By using a larger learning rate, training with replay can reach the performance frontier earlier and ultimately outperform standard RL.</p>
-    <p>The learning and forgetting dynamics help explain why replay is more effective than simply restricting policy changes. Across the sweep, within each method, runs at larger learning rates accumulate greater unrecovered loss: the larger the update, the more forgetting. KL regularization substantially constrains both attained gain and unrecovered loss, but does not necessarily yield less forgetting: KL at \(3\times10^{-6}\) attains lower gain and higher unrecovered loss than replay at \(6\times10^{-6}\). Replay keeps unrecovered loss low while continuing to learn, allowing larger updates to translate into sustained performance improvements.</p>
+    <p>As seen <a href="#results">above</a>, training oscillates between learning and forgetting. Intuitively, larger updates may amplify these oscillations, making previously learned solutions too unlikely to sample within the finite sampling budget. Smaller learning rates may stabilize training but also slow learning. We therefore investigate whether replay can support larger learning rates than standard RL, with KL regularization as an additional baseline.</p>
+    <p>We sweep the learning rate from \(6\times10^{-7}\) to \(6\times10^{-6}\). By using a larger learning rate, training with replay can reach the performance frontier earlier and ultimately outperform standard RL.</p>
   </section>
 </div>
 
@@ -647,13 +647,13 @@ mjx-container[display="true"]{margin:18px 0!important}
   <div class="panel" id="p-lr">
     <div class="panel-head">
       <div>
-        <p class="panel-title">Replay supports larger learning rates and faster learning</p>
+        <p class="panel-title">Replay supports larger learning rates and stable learning</p>
       </div>
       <div class="ctrls">
         <button class="ctl" data-lr="view" data-view="sweep" aria-pressed="true"
-          data-note="Standard RL collapses at large learning rates of 3e-6 and 6e-6; KL regularization does not consistently prevent collapse, whereas replay maintains stable training.">1 &middot; Collapse and frontier</button>
+          data-note="Standard RL collapses at learning rates of 3 × 10⁻⁶ and above. KL regularization does not consistently prevent collapse, whereas replay remains stable and continues improving.">1 &middot; Collapse and frontier</button>
         <button class="ctl" data-lr="view" data-view="trade" aria-pressed="false"
-          data-note="The paper's attained-gain and unrecovered-loss curves plotted against each other. Each path is one run; it moves up as the model learns and right as it forgets. Standard RL attains the largest gains but also forgets substantially; replay keeps forgetting low while continuing to learn.">2 &middot; Gain vs forgetting</button>
+          data-note="The learning and forgetting dynamics explain why replay beats simply restricting policy changes. Within each method, runs at larger learning rates accumulate greater unrecovered loss: the larger the update, the more forgetting. KL regularization substantially constrains both attained gain and unrecovered loss, but does not necessarily yield less forgetting — KL at 3 × 10⁻⁶ attains lower gain and higher unrecovered loss than replay at 6 × 10⁻⁶. Replay keeps unrecovered loss low while continuing to learn.">2 &middot; Gain vs forgetting</button>
         <button class="ctl icon" data-act="play" aria-label="Play animation"></button>
         <input id="lr-t" type="range" min="0" max="1000" value="1000" step="1" aria-label="Training step">
         <span class="ctl-read">step <span data-lr="step">0</span></span>
@@ -666,6 +666,7 @@ mjx-container[display="true"]{margin:18px 0!important}
       <span><i class="key" style="background:var(--kl)"></i>Standard + KL 0.01</span>
       <span class="fig-src">one line per learning rate</span>
     </div>
+    <p class="panel-sub" data-lr="note" style="margin:8px 2px 0;line-height:1.5">Standard RL collapses at learning rates of 3 × 10⁻⁶ and above. KL regularization does not consistently prevent collapse, whereas replay remains stable and continues improving.</p>
   </div>
 </div>
 
@@ -819,6 +820,13 @@ function makePanel(host,spec){
     "text-anchor":"middle"}),spec.title);
   ylab.setAttribute("transform","rotate(-90 "+(L-27)+" "+((T+B)/2)+")");
   svg.appendChild(ylab);
+  if(spec.base!==undefined && spec.base>=y0 && spec.base<=y1){
+    svg.appendChild(el("line",{x1:L,y1:Y(spec.base).toFixed(1),x2:R,y2:Y(spec.base).toFixed(1),
+      stroke:"#9aa0a6","stroke-width":1,"stroke-dasharray":"4 3"}));
+    svg.appendChild(txt(el("text",{x:L+4,y:(Y(spec.base)-5).toFixed(1),fill:"#8a8f96",
+      "font-size":9,stroke:"#fff","stroke-width":3,"paint-order":"stroke",
+      "stroke-linejoin":"round"}),"base model"));
+  }
   if(spec.note){
     svg.appendChild(txt(el("text",{x:L+4,y:B-6,"text-anchor":"start",fill:"#a9aeb4",
       "font-size":8.5,stroke:"#fff","stroke-width":3,"paint-order":"stroke",
@@ -1077,6 +1085,7 @@ if(DATA.rl && DATA.rl.length){
   }).map(function(p,i){
     var q={}; for(var k in p) q[k]=p[k];
     q.H=128; if(!i) q.note="Qwen2.5-3B \u00b7 Polaris-53K \u00b7 Math";
+    if(p.title.indexOf("Pass@128")===0 && p.series.standard) q.base=p.series.standard[0][1];
     return q;
   }),"passk");
 }
@@ -1618,6 +1627,10 @@ function mountGainLoss(cfg){
   svg.appendChild(el("line",{x1:L,y1:B,x2:R,y2:B,stroke:"#c9ced3","stroke-width":1}));
   svg.appendChild(txt(el("text",{x:(L+R)/2,y:B+28,"text-anchor":"middle",fill:"#8a8f96",
     "font-size":11}),cfg.xlabel));
+  var ylab=txt(el("text",{x:13,y:(T+B)/2,"text-anchor":"middle",fill:"#8a8f96",
+    "font-size":11}),"pass@1 (%)");
+  ylab.setAttribute("transform","rotate(-90 13 "+((T+B)/2)+")");
+  svg.appendChild(ylab);
   svg.appendChild(el("line",{x1:L,y1:Y(BASE).toFixed(1),x2:318,y2:Y(BASE).toFixed(1),
     stroke:"#c9ced3","stroke-width":1,"stroke-dasharray":"3 3"}));
 
@@ -1646,6 +1659,11 @@ function mountGainLoss(cfg){
      its full height is the attained gain, split into what is still held
      (green) and what was lost (red) */
   var art=ARM.map(function(a,i){
+    /* where the best so far is, while the curve is being drawn. It fades out
+       once the run is finished, because from then on the top of the parked
+       bar is the same number and the line would only add clutter. */
+    var peak=svg.appendChild(el("polyline",{fill:"none",stroke:a.c,"stroke-width":1.3,
+      "stroke-dasharray":"4 3","stroke-opacity":0,"stroke-linejoin":"round",points:""}));
     var cur=svg.appendChild(el("polyline",{fill:"none",stroke:a.c,"stroke-width":2,
       "stroke-linejoin":"round","stroke-linecap":"round",points:""}));
     /* ties the leading dot to the split in the bar, so it reads as the same
@@ -1661,7 +1679,7 @@ function mountGainLoss(cfg){
       "font-weight":600,"font-family":MONO}),""));
     var rn=svg.appendChild(txt(el("text",{x:L+172,y:y,fill:"#2f7a52","font-size":12,
       "font-weight":600,"font-family":MONO}),""));
-    return {a:a,cur:cur,conn:conn,dot:dot,key:key,rg:rg,rf:rf,rn:rn};
+    return {a:a,peak:peak,cur:cur,conn:conn,dot:dot,key:key,rg:rg,rf:rf,rn:rn};
   });
 
   var BW=12,GAP=7,GX=283;
@@ -1692,6 +1710,7 @@ function mountGainLoss(cfg){
     art.forEach(function(o,i){
       var up=prog[i];
       if(up<=0){
+        o.peak.setAttribute("points",""); o.peak.setAttribute("stroke-opacity",0);
         o.cur.setAttribute("points","");
         o.dot.setAttribute("opacity",0);
         o.conn.setAttribute("stroke-opacity",0);
@@ -1706,13 +1725,16 @@ function mountGainLoss(cfg){
       o.dot.setAttribute("opacity",1);
       o.key.setAttribute("opacity",1);
       var s=P[o.a.k], g=G[o.a.k], f=F[o.a.k];
-      var endX=x0+(x1-x0)*up, cu=[],last=0,yc=0,yp=0,lx=X(x0),k;
+      var endX=x0+(x1-x0)*up, cu=[],pk=[],last=0,yc=0,yp=0,lx=X(x0),k;
       for(k=0;k<s.length;k++){
         if(s[k][0]>endX && k>0) break;
         lx=X(s[k][0]); yc=Y(s[k][1]); yp=Y(BASE+g[k][1]);
-        cu.push(lx.toFixed(1)+","+yc.toFixed(1)); last=k;
+        cu.push(lx.toFixed(1)+","+yc.toFixed(1));
+        pk.push(lx.toFixed(1)+","+yp.toFixed(1)); last=k;
       }
       o.cur.setAttribute("points",cu.join(" "));
+      o.peak.setAttribute("points",pk.join(" "));
+      o.peak.setAttribute("stroke-opacity",(0.75*(1-park[i])).toFixed(2));
       o.dot.setAttribute("cx",lx.toFixed(1));
       o.dot.setAttribute("cy",yc.toFixed(1));
       var NET=s[last][1]-BASE;
