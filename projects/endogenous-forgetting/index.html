@@ -232,7 +232,7 @@ ol.qs ul.ans li::before{content:"";position:absolute;left:-14px;top:.6em;width:6
 .tvwin.alt > b{color:var(--ordered);border-color:var(--ordered)}
 .tvwin.alt .tvnote{color:var(--ordered)}
 .cell h4{font-size:.82rem;font-weight:600;margin:0 0 2px;color:var(--ink-2);min-height:2.2em}
-#p-exo .cell h4{min-height:0}
+#p-exo .cell h4{min-height:0;font-size:.95rem}
 #p-qual .cell h4{min-height:2.9em}
 #p-exo .cell:last-child h4{font-weight:700;color:var(--ink)}
 #p-exo .cell-sub{margin:0 0 2px}
@@ -1250,7 +1250,7 @@ if(DATA.cryptarithm) mountFigure("p-crypt",DATA.cryptarithm,"crypt");
 (function(){
   var root=document.getElementById("p-exo"); if(!root) return;
   var host=root.querySelector("[data-exo]"); if(!host) return;
-  var W=320,H=116,L=14,R=306,TY=22,TH=30;
+  var W=320,H=100,L=14,R=306,TY=22,TH=30;
 
   function frame(title,sub,aria){
     var cell=document.createElement("div"); cell.className="cell";
@@ -1279,45 +1279,75 @@ if(DATA.cryptarithm) mountFigure("p-crypt",DATA.cryptarithm,"crypt");
   }
   var markA=sA.appendChild(el("rect",{x:(L-3).toFixed(1),y:TY-4,width:(bw+6).toFixed(1),height:TH+8,
     rx:4,fill:"none",stroke:"#1d1d1f","stroke-width":1.6}));
-  sA.appendChild(txt(el("text",{x:L,y:TY+TH+34,fill:"#3c4043","font-size":9.5}),
-    "fitting on a user-specified task sequence"));
 
   /* --- endogenous: one fixed pool, a drifting effective subset ---------- */
   var sB=frame("Endogenous curriculum",
     "A fixed training dataset, with prompts drawn i.i.d. at each step.",
-    "One fixed distribution over prompts; the band that still yields a training signal slides from the prompts the base model has mastered to the ones it never solves.");
-  var yT=18, yB=56, M=72, DX=(R-L)/M, dpts=[], di, dv, tt;
-  for(di=0;di<=M;di++){
-    tt=di/M; dv=Math.exp(-Math.pow(tt-0.5,2)/(2*0.23*0.23));
-    dpts.push([L+di*DX, yB-dv*(yB-yT)]);
+    "Prompts are sampled uniformly over difficulty, while the advantage-reweighted distribution that actually yields a training signal drifts from easy prompts toward hard ones over training.");
+  /* x is prompt difficulty here, not time, so the shared "training" footer
+     would misread; the drift is carried by the animation instead */
+  sB.removeChild(sB.lastChild);
+  /* Prompts are drawn uniformly; what moves is the advantage-reweighted
+     distribution, i.e. which of them actually return a gradient. The early
+     and mid shapes stay on screen once the live one has passed them, so the
+     end state is the paper's Figure 1(a): one flat sampling distribution and
+     a reweighted one that has drifted toward harder prompts. */
+  var yT=18, yB=56, M=72, SIG=0.105, MU=[0.22,0.46,0.70];
+  function ramp(u,a,b){ return u<=a?0:(u>=b?1:(u-a)/(b-a)); }
+  function pts(mu){
+    var a=[],i,t,v;
+    for(i=0;i<=M;i++){
+      t=i/M; v=Math.exp(-Math.pow(t-mu,2)/(2*SIG*SIG));
+      a.push([L+t*(R-L), yB-v*(yB-yT)]);
+    }
+    return a;
   }
-  function area(from,to){
-    var seg=dpts.filter(function(p){ return p[0]>=from&&p[0]<=to; });
-    if(seg.length<2) return "";
-    return "M"+seg[0][0].toFixed(1)+" "+yB+
-      seg.map(function(p){ return "L"+p[0].toFixed(1)+" "+p[1].toFixed(1); }).join("")+
-      "L"+seg[seg.length-1][0].toFixed(1)+" "+yB+"Z";
+  function lineOf(a){
+    return a.map(function(p,i){
+      return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1); }).join("");
   }
-  sB.appendChild(el("path",{d:area(L,R),fill:"#123b5d","fill-opacity":.1}));
-  var bandB=sB.appendChild(el("path",{d:"",fill:"#123b5d","fill-opacity":.5}));
-  sB.appendChild(el("path",{d:dpts.map(function(p,i){
-      return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1); }).join(""),
-    fill:"none",stroke:"#123b5d","stroke-width":1.6,"stroke-linejoin":"round"}));
+  function areaOf(a){
+    return "M"+a[0][0].toFixed(1)+" "+yB+
+      a.map(function(p){ return "L"+p[0].toFixed(1)+" "+p[1].toFixed(1); }).join("")+
+      "L"+a[a.length-1][0].toFixed(1)+" "+yB+"Z";
+  }
+
+  /* the fixed dataset: sampled uniformly over prompt difficulty */
+  var uY=yB-0.30*(yB-yT);
+  sB.appendChild(el("rect",{x:L,y:uY.toFixed(1),width:(R-L),height:(yB-uY).toFixed(1),
+    fill:"#123b5d","fill-opacity":.07}));
+  sB.appendChild(el("line",{x1:L,y1:uY.toFixed(1),x2:R,y2:uY.toFixed(1),
+    stroke:"#8a8f96","stroke-width":1,"stroke-dasharray":"3 3"}));
+  sB.appendChild(txt(el("text",{x:(L+3).toFixed(1),y:(yB-3).toFixed(1),fill:"#8a8f96",
+    "font-size":7.5,"font-family":MONO,stroke:"#fff","stroke-width":2.6,
+    "paint-order":"stroke"}),"uniform sampling"));
+
+  /* Only where it started is kept: the animation already carries time, so
+     leaving every stage on the axis reads as a multi-modal distribution
+     rather than one that is moving. The paper can show Early/Mid/Late at once
+     because it puts them in separate columns. */
+  var ghost=sB.appendChild(el("path",{d:lineOf(pts(MU[0])),fill:"none",stroke:"#123b5d",
+    "stroke-width":1.1,"stroke-dasharray":"3 3","stroke-linejoin":"round",opacity:0}));
+  var fillB=sB.appendChild(el("path",{d:"",fill:"#123b5d","fill-opacity":.18}));
+  var lineB=sB.appendChild(el("path",{d:"",fill:"none",stroke:"#123b5d",
+    "stroke-width":1.6,"stroke-linejoin":"round"}));
+
   sB.appendChild(el("line",{x1:L,y1:yB,x2:R,y2:yB,stroke:"#c9ced3","stroke-width":1}));
-  sB.appendChild(txt(el("text",{x:L,y:yB+11,fill:"#a9aeb4","font-size":9}),"mastered by base model"));
+  sB.appendChild(txt(el("text",{x:L,y:yB+11,fill:"#a9aeb4","font-size":9}),"easy"));
   sB.appendChild(txt(el("text",{x:R,y:yB+11,"text-anchor":"end",fill:"#a9aeb4","font-size":9}),
-    "never solved"));
+    "hard"));
   var capB=sB.appendChild(txt(el("text",{x:L,y:13,"text-anchor":"middle",fill:"#123b5d",
-    "font-size":9.5,"font-family":MONO}),"non-zero advantage"));
-  sB.appendChild(txt(el("text",{x:L,y:TY+TH+34,fill:"#3c4043","font-size":9.5}),
-    "prompts receiving a training signal are policy-dependent"));
+    "font-size":9.5,"font-family":MONO}),"advantage-reweighted"));
 
   function setU(u){
     var k=Math.max(0,Math.min(2,Math.floor(u*3)));
     markA.setAttribute("x",(blocks[k]-3).toFixed(1));
-    var winW=(R-L)*0.26, wx=L+u*(R-L-winW);
-    bandB.setAttribute("d",area(wx,wx+winW));
-    capB.setAttribute("x",Math.max(L+52,Math.min(R-52,wx+winW/2)).toFixed(1));
+    var mu=MU[0]+u*(MU[2]-MU[0]), a=pts(mu);
+    fillB.setAttribute("d",areaOf(a));
+    lineB.setAttribute("d",lineOf(a));
+    /* the starting shape is left behind once the live curve has cleared it */
+    ghost.setAttribute("opacity",(ramp(u,0.14,0.28)*0.4).toFixed(2));
+    capB.setAttribute("x",Math.max(L+58,Math.min(R-58,L+mu*(R-L))).toFixed(1));
   }
   mountPlayer(root,4200,setU);
 })();
@@ -1724,7 +1754,8 @@ var DECOMP_SET=null;
   add(svg.appendChild(txt(el("text",{x:(LX+RX)/2,y:R1+TH+24,"text-anchor":"middle",fill:"#8a8f96",
     "font-size":10.5}),"↓  randomly permuted — removing the curriculum")),0.64);
   add(lab(0,R2+10,"Shuffled SFT"),0.70);
-  add(lab(0,R2+24,"permuted",1),0.70);
+  add(lab(0,R2+24,"nearly",1),0.70);
+  add(lab(0,R2+38,"stationary",1),0.70);
   tiles.forEach(function(tl,i){
     var at=0.70+0.28*(N>1?i/(N-1):0);
     add(svg.appendChild(el("rect",{x:(LX+perm[i]*tw).toFixed(2),y:R2,width:bw.toFixed(2),height:TH,rx:2,
@@ -1797,6 +1828,11 @@ function mountGainLoss(cfg){
     "font-size":11}),"pass@1 (%)");
   ylab.setAttribute("transform","rotate(-90 13 "+((T+B)/2)+")");
   svg.appendChild(ylab);
+  /* which run this is: the top-left corner stays clear in both panels, and
+     the clip of this figure keeps it when the panel title is stripped */
+  if(cfg.setting)
+    svg.appendChild(txt(el("text",{x:L+5,y:T+11,fill:"#8a8f96","font-size":11,
+      "font-family":MONO}),cfg.setting));
   svg.appendChild(el("line",{x1:L,y1:Y(BASE).toFixed(1),x2:318,y2:Y(BASE).toFixed(1),
     stroke:"#c9ced3","stroke-width":1,"stroke-dasharray":"3 3"}));
 
@@ -1971,7 +2007,7 @@ function mountGainLoss(cfg){
 }
 
 /* the offline SFT experiment: same rollouts, RL order vs shuffled */
-mountGainLoss({id:"p-sft",sel:"svg[data-sftd]",base:15.5,
+mountGainLoss({id:"p-sft",sel:"svg[data-sftd]",base:15.5,setting:"Qwen2.5-3B \u00b7 Math",
   G:{
     ordered:[[0,0],[107,7.85],[214,8.93],[322,10.48],[429,11.96],[536,12.74],[643,13.41],[750,13.95],[858,14.67],[965,15.16],[1072,15.61]],
     shuffled:[[0,0],[107,10.25],[214,10.90],[322,11.69],[429,12.27],[536,12.72],[643,13.07],[750,13.36],[858,13.66],[965,13.97],[1072,14.29]]
@@ -1996,6 +2032,7 @@ if(DATA.rl && DATA.rl.length){
   function lastv(a){ return a[a.length-1][1]; }
   if(RG && RF && R1){
     mountGainLoss({id:"p-rl",sel:"svg[data-rld]",base:R1.standard[0][1],
+      setting:[DATA.rl[0].model,DATA.rl[0].task].filter(Boolean).join(" \u00b7 "),
       G:{standard:RG.standard,replay:RG.replay},
       F:{standard:RF.standard,replay:RF.replay},
       arms:[{k:"standard",t:"Standard RL",c:"#123b5d"},
