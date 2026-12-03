@@ -1831,8 +1831,11 @@ function mountGainLoss(cfg){
   /* which run this is: the top-left corner stays clear in both panels, and
      the clip of this figure keeps it when the panel title is stripped */
   if(cfg.setting)
-    svg.appendChild(txt(el("text",{x:L+5,y:T+11,fill:"#8a8f96","font-size":11,
-      "font-family":MONO}),cfg.setting));
+    /* stacked, so it stays clear of the annotation that sits over the bars */
+    String(cfg.setting).split(" \u00b7 ").forEach(function(t,i){
+      svg.appendChild(txt(el("text",{x:L+5,y:T+11+i*13,fill:"#8a8f96","font-size":11,
+        "font-family":MONO}),t));
+    });
   svg.appendChild(el("line",{x1:L,y1:Y(BASE).toFixed(1),x2:318,y2:Y(BASE).toFixed(1),
     stroke:"#c9ced3","stroke-width":1,"stroke-dasharray":"3 3"}));
 
@@ -2007,7 +2010,7 @@ function mountGainLoss(cfg){
 }
 
 /* the offline SFT experiment: same rollouts, RL order vs shuffled */
-mountGainLoss({id:"p-sft",sel:"svg[data-sftd]",base:15.5,setting:"Qwen2.5-3B \u00b7 Math",
+mountGainLoss({id:"p-sft",sel:"svg[data-sftd]",base:15.5,setting:"Qwen2.5-3B \u00b7 Polaris Math",
   G:{
     ordered:[[0,0],[107,7.85],[214,8.93],[322,10.48],[429,11.96],[536,12.74],[643,13.41],[750,13.95],[858,14.67],[965,15.16],[1072,15.61]],
     shuffled:[[0,0],[107,10.25],[214,10.90],[322,11.69],[429,12.27],[536,12.72],[643,13.07],[750,13.36],[858,13.66],[965,13.97],[1072,14.29]]
@@ -2032,7 +2035,8 @@ if(DATA.rl && DATA.rl.length){
   function lastv(a){ return a[a.length-1][1]; }
   if(RG && RF && R1){
     mountGainLoss({id:"p-rl",sel:"svg[data-rld]",base:R1.standard[0][1],
-      setting:[DATA.rl[0].model,DATA.rl[0].task].filter(Boolean).join(" \u00b7 "),
+      /* the data carries "Math"; the training set is Polaris-53K */
+      setting:"Qwen2.5-3B \u00b7 Polaris Math",
       G:{standard:RG.standard,replay:RG.replay},
       F:{standard:RF.standard,replay:RF.replay},
       arms:[{k:"standard",t:"Standard RL",c:"#123b5d"},
